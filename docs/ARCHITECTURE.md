@@ -122,6 +122,7 @@ Runtime 在原版 Mod 版本握手中加入已加载卡包 JSON 和玩法程序�
 
 | 模块 | 职责 | 关键点 |
 |---|---|---|
+| `commands/` | 45 个 Tauri 命令，按领域拆分（project/card/asset/import/settings/game/publish/update） | 只做参数校验与状态编排；共享辅助在 `commands/mod.rs`；`check-command-contract.cjs` 核对声明、清单与前端 invoke 三向一致 |
 | `model.rs` | 卡牌/项目数据模型 | 枚举名与游戏一致；`Self_` 变体 serde rename 为 `"Self"` |
 | `project.rs` | 项目磁盘 IO | `<root>/project.json` + `cards/<id>.json`；id 校验（小写蛇形） |
 | `publish.rs` | 打包与安装 | PCK v2 写入、Entry 派生（含测试）、立绘路径改写（项目相对→PCK 内）、清单生成 |
@@ -137,7 +138,11 @@ Runtime 的公开效果入口负责 X 费展开，组合效果共用执行核心
 
 - `lib/types.ts` — 数据模型镜像 + Entry 派生 + 中文标签表
 - `lib/tauri.ts` — 全部后端命令的类型化封装
-- `lib/store.ts` — zustand 全局状态（项目/卡牌/选中/脏标记/toast）
+- `lib/store.ts` — zustand 全局状态编排（项目/卡牌/选中/脏标记/toast/自动保存）
+- `lib/store/history.ts` — 撤销历史的纯逻辑（合并窗口、重做分支、改名迁移、上限截断），独立回归
+- `lib/i18n/` — `index`（语言状态与取词）、`strings`（界面文案）、`labels`（术语标签）、`types`
+- `lib/powers.ts` / `lib/monsters.ts` — 薄包装：从 `src/data/*.json` 读取并声明类型
+- `src/data/` — 生成产物目录（`powers.json` / `monsters.json`），由 `tools/extract-*.mjs` 写入，勿手改数值
 - `components/` — Welcome（项目向导）、CardLibrary（左）、PropertyPanel（中央，4 个标签页）、
   CardPreview（右，卡面渲染 + BBCode/占位符解析）、PublishPanel（发布弹窗）
 

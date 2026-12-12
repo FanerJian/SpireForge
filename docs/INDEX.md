@@ -21,6 +21,7 @@
 | 游戏运行模块与扩展 API | [RUNTIME-MOD.md](RUNTIME-MOD.md) |
 | 联机适配与游戏工具 | [MULTIPLAYER.md](MULTIPLAYER.md) |
 | 本轮优化、验证及后续方向 | [OPTIMIZATION-2026-11-12.md](OPTIMIZATION-2026-11-12.md) |
+| 架构整理（数据层/状态层/命令层/Runtime 目录） | [REFACTOR-2026-12-12.md](REFACTOR-2026-12-12.md) |
 | 历史交接与排障 | [HANDOVER.md](HANDOVER.md) |
 
 历史交接中的版本与测试数量以记录当时为准。当前行为从源码和本次验证记录核对。

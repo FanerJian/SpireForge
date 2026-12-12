@@ -15,6 +15,7 @@
 - 图片请求绑定项目路径，缓存键包含项目、资源路径和修订号。组件订阅所需状态，图片读取与文字输入分开。
 - Runtime 组合效果沿用原触发上下文，X 费只在入口展开；注册扩展时处理器与描述元数据保持一致。
 - 可视化规则遵守 `docs/RULES.md`，前端示例与 Rust/C# 共享 `schema/rules-v1.examples.json`。项目状态按引用闭包进入卡牌快照；多目标规则执行一次，伤害/状态继承集合，计数器和抽牌保持一次结算。
+- 目录数据（`editor/src/data/*.json`）是生成产物：改数据重跑 `tools/extract-*.mjs`，不要手改 JSON 数值。生成器统一经 `tools/lib/catalog-json.mjs` 写入（不含时间戳，相同输入重跑不产生 diff）；`src/lib/*.ts` 只做类型化读取。
 
 ## 扩展与界面
 
@@ -22,6 +23,9 @@
 - 目录、枚举和行为复用既有数据源；新增抽象须服务于实际复用或隔离边界。
 - 按需加载编辑面板和低频弹窗。业务模块独立于展示组件；新增导入格式在转换边界处理。
 - 当前 Rust 同步命令在主线程执行。迁移耗时任务时一并设计后台线程、项目会话标识和事务互斥，遵循 [Tauri 命令文档](https://v2.tauri.app/develop/calling-rust/)。
+- Rust 命令按领域放 `editor/src-tauri/src/commands/<领域>.rs`，`lib.rs` 只保留 `AppState`、构建器与 `generate_handler` 清单；跨领域辅助函数进 `commands/mod.rs`。新增命令必须同时更新清单，由 `check-command-contract.cjs` 核对。
+- Runtime 源码按领域分层（`Api/Core/Loading/Effects/Delayed/Rules/Vfx/Bridge/Compat/Diagnostics`），`RuntimeEntry.cs` 留在 `src` 根。命名空间不得随目录变动——游戏按类型名反射解析。`runtime/tests/*/*.csproj` 显式列出源文件（其余由 `Stubs.cs` 替代游戏程序集），移动文件后须同步这些路径。
+- 撤销历史的合并窗口、重做分支与改名迁移规则只在 `lib/store/history.ts` 维护；调整规则先补 `editor/scripts/check-store-history.cjs` 的回归。
 
 ## 验证与交付
 
