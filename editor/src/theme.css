@@ -93,6 +93,13 @@ select.sf-input { padding-right: 28px; }
 .sf-status-list { display: flex; flex-wrap: wrap; align-content: start; gap: 6px; }
 [data-expanded="true"] .sf-status-list { flex-direction: column; }
 .sf-status-list button[aria-pressed="true"] { border-color: var(--lk-color-accent-line); color: var(--lk-color-accent-soft); }
+.sf-game-tools { width: min(860px, calc(100vw - 32px)); max-height: min(900px, calc(100dvh - 40px)); margin: auto; padding: 0; color: var(--lk-color-text); background: var(--lk-color-surface); border: 1px solid var(--lk-color-line-strong); border-radius: var(--lk-radius-lg); box-shadow: var(--lk-shadow-float); }
+.sf-game-tools::backdrop { background: var(--lk-color-scrim); backdrop-filter: blur(4px); }
+.sf-game-tools-content { padding: 24px; }
+.sf-game-deck { max-height: 300px; overflow: auto; border: 1px solid var(--lk-color-line); border-radius: var(--lk-radius-md); background: var(--lk-color-bg); }
+.sf-game-deck-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--lk-color-line); }
+.sf-game-deck-row:last-child { border-bottom: 0; }
+.sf-game-add { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; align-items: end; gap: 12px; }
 @media (max-width: 1190px) { .sf-workspace { grid-template-columns: 190px minmax(0, 1fr) 250px; } .sf-preview-card > div { zoom: .39; } .sf-editor-content { padding: 16px; } .sf-editor-heading { padding: 18px 16px 12px; } .sf-toolbar { padding: 0 14px; gap: 6px; } }
 @media (max-width: 960px) { .sf-workspace { grid-template-columns: 180px minmax(0, 1fr); } .sf-preview { display: none; } .sf-toolbar .sf-project-name { display: none; } [data-expanded="true"] .sf-rule-layout { grid-template-columns: 175px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; } }

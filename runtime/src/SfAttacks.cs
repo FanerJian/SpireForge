@@ -71,9 +71,12 @@ internal static class SfAttacks
         // 编排表达不了的情况：非 Move/Unpowered 的 props（Unblockable 等），
         // 或 mod 特效场景（WithHitFx 只吃 res://scenes/ 内路径）——直结 + 手动补演出
         var plainProps = props == ValueProp.Move || props == (ValueProp.Move | ValueProp.Unpowered);
-        var officialVfx = string.IsNullOrWhiteSpace(vfx) || SfVfx.Resolve(vfx)?.StartsWith("res://scenes/", StringComparison.Ordinal) == true;
+        // Resource availability is local presentation state. Only the declared namespace chooses attack semantics.
+        var officialVfx = string.IsNullOrWhiteSpace(vfx) || !vfx.Trim().StartsWith("res://", StringComparison.Ordinal)
+            || vfx.Trim().StartsWith("res://scenes/", StringComparison.Ordinal);
         var officialAttacker = string.IsNullOrWhiteSpace(attackerVfx)
-            || SfVfx.Resolve(attackerVfx)?.StartsWith("res://scenes/", StringComparison.Ordinal) == true;
+            || !attackerVfx.Trim().StartsWith("res://", StringComparison.Ordinal)
+            || attackerVfx.Trim().StartsWith("res://scenes/", StringComparison.Ordinal);
         if (!choreograph || !plainProps || !officialVfx || !officialAttacker)
         {
             await RunDirectAsync();

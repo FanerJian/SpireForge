@@ -17,6 +17,29 @@ public static class SfRulesValues
     }
     private sealed record Counter(decimal Value, int Turn);
     private static readonly ConditionalWeakTable<object, Counters> CombatCounters = new();
+    internal sealed record CounterState(int Player, string Pack, string Key, string Scope, decimal Value, int Turn);
+
+    internal static IReadOnlyList<CounterState> Capture(object combat, IReadOnlyList<object> players)
+    {
+        if (!CombatCounters.TryGetValue(combat, out var counters)) return [];
+        lock (counters.Values)
+        {
+            return counters.Values.Select(entry => new CounterState(
+                    PlayerIndex(entry.Key.Player, players), entry.Key.Pack, entry.Key.Key, entry.Key.Scope,
+                    entry.Value.Value, entry.Value.Turn))
+                .OrderBy(entry => entry.Player)
+                .ThenBy(entry => entry.Pack, StringComparer.Ordinal)
+                .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+                .ThenBy(entry => entry.Scope, StringComparer.Ordinal).ToArray();
+        }
+    }
+
+    internal static int PlayerIndex(object player, IReadOnlyList<object> players)
+    {
+        for (var index = 0; index < players.Count; index++)
+            if (ReferenceEquals(player, players[index])) return index;
+        throw new InvalidOperationException("SpireForge rule state references a player outside the current run.");
+    }
     private static readonly HashSet<string> Sources = new(StringComparer.Ordinal)
     {
         "self_hp", "self_max_hp", "self_missing_hp", "self_block", "hand_count", "draw_count",

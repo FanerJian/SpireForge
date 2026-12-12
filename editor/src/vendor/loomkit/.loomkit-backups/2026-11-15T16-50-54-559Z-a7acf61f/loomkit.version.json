@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "version": "0.3.0",
+  "source": "D:\\LoomKit",
+  "files": {
+    "assets/fonts/OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+    "assets/fonts/loomkit-sc.woff2": "8119e82ebcf88547bd795f61008f3c1bab9991b3c25d3912aa67cb17658be0be",
+    "assets/lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+    "catalog.json": "bbcea39856c4d3549f56c065c92c98f27d4982a40c26c102ed6146600f613ff4",
+    "loomkit.esm.d.ts": "67671404bbb49deb4ec601dd5ef34060884e446d02a1808022d11fd29a0fcb68",
+    "loomkit.esm.js": "7d28ee4daef7553e9444560b9ca6ce6156539c6ddf042ea3a6c41ce70da36e8d",
+    "loomkit.js": "2c19df0736f832efb580681a54a19fa69854ef9452d730a2309e5e827136e0b9",
+    "tokens.css": "60dfd7c4ec7e23004e42498be4ddad362d1adf7d15a8852c0bfbb8c32c993680"
+  }
+}

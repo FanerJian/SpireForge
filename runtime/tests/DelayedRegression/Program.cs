@@ -98,6 +98,33 @@ Assert(SfDelayedText.Description(new() { ["zhs"] = "{Effect99Amount}" }, [new(Sf
     "Deleted nested effect placeholders must not break game localization");
 await first.AfterSideTurnEnd(context, CombatSide.Player, [new Creature()]);
 Assert(first.Amount == 2, "Other player must not trigger owner's buff");
+JsonElement Source(CardModel card) => JsonSerializer.SerializeToElement(new { Entry = card.Id.Entry });
+var firstState = ((SfDelayedPower)first).Capture(Source);
+Assert(firstState.GetProperty("Effects")[0].GetProperty("amount").GetDecimal() == 7,
+    "Delayed state capture lost frozen effect amounts");
+Assert(firstState.GetRawText() != ((SfDelayedPower)second).Capture(Source).GetRawText(),
+    "Different delayed effects have identical captures");
+var clonedDelay = (SfDelayedPower)first.MutableClone();
+Assert(clonedDelay.Capture(Source).GetRawText() == firstState.GetRawText(), "Cloning dropped delayed effect metadata");
+Assert(!firstState.TryGetProperty("TextKey", out _) && !firstState.TryGetProperty("IconTex", out _),
+    "Delayed capture includes presentation caches");
+await clonedDelay.AfterSideTurnEnd(context, CombatSide.Player, [ownerCard.Owner.Creature]);
+Assert(clonedDelay.Amount == first.Amount - 1, "Cloned delayed power failed to execute its copied payload");
+var mutableEffects = new List<SfEffect>
+{
+    new() { KindName = "delayed", Effects = [new(SfEffectKind.Block, 2)],
+        Params = new() { ["turns"] = JsonSerializer.SerializeToElement(2) } },
+};
+await SfDelayedPower.Schedule(combat, ownerCard, null, mutableEffects, 2, "turn_end", true, "player");
+var mutableOriginal = (SfDelayedPower)PowerCmd.Last;
+var isolatedCopy = (SfDelayedPower)mutableOriginal.MutableClone();
+var isolatedState = isolatedCopy.Capture(Source).GetRawText();
+mutableEffects[0].Effects![0].Amount = 9;
+mutableEffects[0].Params!["turns"] = JsonSerializer.SerializeToElement(9);
+Assert(isolatedCopy.Capture(Source).GetRawText() == isolatedState,
+    "Cloned delayed effects share mutable nested lists or parameter dictionaries");
+Assert(mutableOriginal.Capture(Source).GetRawText() != isolatedState,
+    "Delayed clone independence fixture failed to change the original");
 Console.WriteLine($"PASS: {cases} timing/side/count/upgrade cases; nested snapshots, JSON, independent localization and owner guard.");
 Console.WriteLine("Game command boundaries are controlled; this does not certify in-game combat behavior.");
 sealed class TestCombat : ICombatState { }

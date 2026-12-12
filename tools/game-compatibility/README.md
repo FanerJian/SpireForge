@@ -10,7 +10,7 @@ node tools/game-compatibility/run.mjs --game-dir "E:\SteamLibrary\steamapps\comm
 
 - `release_info.json` 版本及 Steam 本机安装分支、Build ID。
 - `sts2.dll`、`0Harmony.dll`、`GodotSharp.dll` 的版本、字节数、修改时间与 SHA-256。
-- Runtime 使用的 24 项 Harmony 目标、生命周期参数名、私有字段与反射方法约定。
+- Runtime 使用的 34 项 Harmony 目标、生命周期参数名、私有字段与反射方法约定，含多人握手、规则状态快照与控制台桥。
 - 实际原版卡池、主要命令方法签名、枚举及 Blitz/Dread 类型清单。
 
 输出目录由 `--output` 指定，并校验位于游戏目录之外。构建、中间文件、日志与临时文件统一写入项目 `work/compatibility/probe-*`。检查器使用本地 SDK，依赖来源设为本次创建的空目录。

@@ -78,6 +78,23 @@ try
     Method(models + "MonsterModel", "get_Title", "MegaCrit.Sts2.Core.Localization.LocString");
     Method(models + "PowerModel", "get_Icon", "Godot.Texture2D");
     Method(models + "PowerModel", "get_BigIcon", "Godot.Texture2D");
+    Method(models + "PowerModel", "DeepCloneFields", "System.Void");
+    Method("MegaCrit.Sts2.Core.Modding.ModManager", "GetGameplayRelevantModNameList",
+        "System.Collections.Generic.List`1<System.String>");
+    const string snapshot = "MegaCrit.Sts2.Core.Entities.Multiplayer.NetFullCombatState";
+    const string packets = "MegaCrit.Sts2.Core.Multiplayer.Serialization.";
+    Method(snapshot, "FromRun", snapshot, "MegaCrit.Sts2.Core.Runs.IRunState runState",
+        "MegaCrit.Sts2.Core.GameActions.GameAction justFinishedAction");
+    Method(snapshot, "Serialize", "System.Void", packets + "PacketWriter writer");
+    Method(snapshot, "Deserialize", "System.Void", packets + "PacketReader reader");
+    Method(snapshot, "Anonymized", snapshot);
+    Method("MegaCrit.Sts2.Core.DevConsole.DevConsole", "ProcessNetCommand",
+        "MegaCrit.Sts2.Core.DevConsole.CmdResult", "MegaCrit.Sts2.Core.Entities.Players.Player player", "System.String inputValue");
+    Method("MegaCrit.Sts2.Core.GameActions.Multiplayer.HookPlayerChoiceContext", "AssignTaskAndWaitForPauseOrCompletion",
+        "System.Threading.Tasks.Task`1<System.Boolean>", "System.Threading.Tasks.Task task");
+    Field("MegaCrit.Sts2.Core.Nodes.Debug.NDevConsole", "_devConsole", "MegaCrit.Sts2.Core.DevConsole.DevConsole");
+    Field("MegaCrit.Sts2.Core.DevConsole.DevConsole", "_commands",
+        "System.Collections.Generic.Dictionary`2<System.String,MegaCrit.Sts2.Core.DevConsole.ConsoleCommands.AbstractConsoleCmd>");
 
     Field(card, "_energyCost", "MegaCrit.Sts2.Core.Entities.Cards.CardEnergyCost");
     Field(card, "_keywords", "System.Collections.Generic.HashSet`1<MegaCrit.Sts2.Core.Entities.Cards.CardKeyword>");

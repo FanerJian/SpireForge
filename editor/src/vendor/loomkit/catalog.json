@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "contractVersion": 1,
   "themes": [
     "daylight",
@@ -11,6 +11,11 @@
     "candy",
     "edge",
     "glass"
+  ],
+  "densities": [
+    "comfortable",
+    "compact",
+    "spacious"
   ],
   "components": {
     "button": {
@@ -52,6 +57,11 @@
           "type": "boolean",
           "default": false,
           "summary": "禁用"
+        },
+        "icon": {
+          "type": "string",
+          "default": "",
+          "summary": "前置图标名称"
         }
       },
       "events": {
@@ -87,6 +97,58 @@
           "type": "boolean",
           "default": false,
           "summary": "禁用"
+        },
+        "type": {
+          "type": "enum",
+          "values": [
+            "text",
+            "password",
+            "email",
+            "url",
+            "number"
+          ],
+          "default": "text",
+          "summary": "输入类型"
+        },
+        "description": {
+          "type": "string",
+          "default": "",
+          "summary": "说明"
+        },
+        "error": {
+          "type": "string",
+          "default": "",
+          "summary": "错误提示"
+        },
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "summary": "必填"
+        },
+        "min": {
+          "type": "number",
+          "summary": "最小值"
+        },
+        "max": {
+          "type": "number",
+          "summary": "最大值"
+        },
+        "step": {
+          "type": "number",
+          "summary": "步长"
+        },
+        "minLength": {
+          "type": "number",
+          "summary": "最少字符数"
+        },
+        "maxLength": {
+          "type": "number",
+          "summary": "最多字符数"
+        },
+        "pattern": {
+          "type": "string",
+          "default": "",
+          "summary": "正则校验模式"
         }
       },
       "events": {
@@ -188,6 +250,16 @@
           "type": "array",
           "summary": "选项，字符串或 { value, label }",
           "required": true
+        },
+        "label": {
+          "type": "string",
+          "default": "",
+          "summary": "组标签"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false,
+          "summary": "禁用"
         }
       },
       "events": {
@@ -328,7 +400,7 @@
         "groups": {
           "type": "array",
           "required": true,
-          "summary": "分组：{ id, title, badge?, fields: [{ key, label, type?, placeholder?, options? }] }，type 为 text、select、switch、segmented"
+          "summary": "分组 { id, title, badge?, fields }。字段支持 text/select/switch/segmented/number/range/textarea/path，description、required、min/max/step、minLength/maxLength、pattern、rows、browseLabel"
         },
         "values": {
           "type": "object",
@@ -344,6 +416,20 @@
           "type": "number",
           "default": 680,
           "summary": "内容最大宽度（像素）"
+        },
+        "columns": {
+          "type": "enum",
+          "values": [
+            1,
+            2
+          ],
+          "default": 1,
+          "summary": "表单列数"
+        },
+        "errors": {
+          "type": "object",
+          "default": {},
+          "summary": "宿主提供的字段错误"
         }
       },
       "events": {
@@ -359,13 +445,343 @@
           "summary": "操作按钮点击",
           "detail": {
             "id": "string",
+            "values": "object",
+            "valid": "boolean",
+            "errors": "object"
+          }
+        },
+        "validate": {
+          "summary": "校验结果",
+          "detail": {
+            "valid": "boolean",
+            "errors": "object",
             "values": "object"
+          }
+        },
+        "browse": {
+          "summary": "请求宿主选择路径",
+          "detail": {
+            "key": "string",
+            "value": "string"
           }
         }
       },
       "slots": {
         "footer": {
           "summary": "吸附在底部的内容"
+        }
+      }
+    },
+    "icon": {
+      "tag": "lk-icon",
+      "kind": "control",
+      "summary": "线性图标",
+      "data": {
+        "name": {
+          "type": "string",
+          "required": true,
+          "summary": "图标名称"
+        },
+        "label": {
+          "type": "string",
+          "default": "",
+          "summary": "辅助说明"
+        }
+      },
+      "events": {},
+      "slots": {}
+    },
+    "textarea": {
+      "tag": "lk-textarea",
+      "kind": "control",
+      "summary": "多行文本框",
+      "value": "string",
+      "data": {
+        "label": {
+          "type": "string",
+          "default": "",
+          "summary": "标签"
+        },
+        "value": {
+          "type": "string",
+          "default": "",
+          "summary": "内容"
+        },
+        "placeholder": {
+          "type": "string",
+          "default": "",
+          "summary": "占位文字"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false,
+          "summary": "禁用"
+        },
+        "rows": {
+          "type": "number",
+          "default": 4,
+          "summary": "行数"
+        },
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "summary": "必填"
+        },
+        "minLength": {
+          "type": "number",
+          "summary": "最少字符数"
+        },
+        "maxLength": {
+          "type": "number",
+          "summary": "最多字符数"
+        },
+        "description": {
+          "type": "string",
+          "default": "",
+          "summary": "说明"
+        },
+        "error": {
+          "type": "string",
+          "default": "",
+          "summary": "错误"
+        }
+      },
+      "events": {
+        "change": {
+          "summary": "内容改变",
+          "detail": {
+            "value": "string"
+          }
+        }
+      },
+      "slots": {}
+    },
+    "tabs": {
+      "tag": "lk-tabs",
+      "kind": "control",
+      "summary": "标签页",
+      "value": "string",
+      "data": {
+        "options": {
+          "type": "array",
+          "summary": "选项，字符串或 { value, label }",
+          "required": true
+        },
+        "value": {
+          "type": "string",
+          "default": "",
+          "summary": "当前项"
+        },
+        "label": {
+          "type": "string",
+          "default": "标签页",
+          "summary": "标签组名称"
+        }
+      },
+      "events": {
+        "change": {
+          "summary": "切换标签",
+          "detail": {
+            "value": "string"
+          }
+        }
+      },
+      "slots": {
+        "default": {
+          "summary": "当前标签内容"
+        }
+      }
+    },
+    "progress": {
+      "tag": "lk-progress",
+      "kind": "control",
+      "summary": "进度条",
+      "data": {
+        "label": {
+          "type": "string",
+          "default": "",
+          "summary": "标签"
+        },
+        "value": {
+          "type": "number",
+          "default": 0,
+          "summary": "当前进度"
+        },
+        "max": {
+          "type": "number",
+          "default": 100,
+          "summary": "总量"
+        },
+        "indeterminate": {
+          "type": "boolean",
+          "default": false,
+          "summary": "等待进度"
+        }
+      },
+      "events": {},
+      "slots": {}
+    },
+    "list": {
+      "tag": "lk-list",
+      "kind": "control",
+      "summary": "选择列表",
+      "value": "string",
+      "data": {
+        "items": {
+          "type": "array",
+          "summary": "选项，字符串或 { value, label }",
+          "required": true
+        },
+        "value": {
+          "type": "string",
+          "default": "",
+          "summary": "选中项"
+        },
+        "label": {
+          "type": "string",
+          "default": "列表",
+          "summary": "列表名称"
+        }
+      },
+      "events": {
+        "change": {
+          "summary": "选择改变",
+          "detail": {
+            "value": "string"
+          }
+        }
+      },
+      "slots": {}
+    },
+    "menu": {
+      "tag": "lk-menu",
+      "kind": "control",
+      "summary": "操作菜单",
+      "data": {
+        "label": {
+          "type": "string",
+          "default": "操作",
+          "summary": "菜单按钮文字"
+        },
+        "items": {
+          "type": "array",
+          "summary": "选项，字符串或 { value, label }",
+          "required": true
+        }
+      },
+      "events": {
+        "select": {
+          "summary": "选择操作",
+          "detail": {
+            "value": "string"
+          }
+        }
+      },
+      "slots": {}
+    },
+    "background": {
+      "tag": "lk-background",
+      "kind": "control",
+      "summary": "主题氛围背景",
+      "data": {
+        "variant": {
+          "type": "enum",
+          "values": [
+            "ambient",
+            "solid"
+          ],
+          "default": "ambient",
+          "summary": "背景形式"
+        },
+        "grain": {
+          "type": "boolean",
+          "default": false,
+          "summary": "细颗粒"
+        }
+      },
+      "events": {},
+      "slots": {
+        "default": {
+          "summary": "页面内容"
+        }
+      }
+    },
+    "empty-state": {
+      "tag": "lk-empty-state",
+      "kind": "control",
+      "summary": "空状态",
+      "data": {
+        "title": {
+          "type": "string",
+          "required": true,
+          "summary": "标题"
+        },
+        "description": {
+          "type": "string",
+          "default": "",
+          "summary": "说明"
+        },
+        "icon": {
+          "type": "string",
+          "default": "folder",
+          "summary": "图标"
+        }
+      },
+      "events": {},
+      "slots": {
+        "actions": {
+          "summary": "操作"
+        }
+      }
+    },
+    "skeleton": {
+      "tag": "lk-skeleton",
+      "kind": "control",
+      "summary": "加载占位",
+      "data": {
+        "rows": {
+          "type": "number",
+          "default": 3,
+          "summary": "行数"
+        },
+        "label": {
+          "type": "string",
+          "default": "正在加载",
+          "summary": "辅助说明"
+        }
+      },
+      "events": {},
+      "slots": {}
+    },
+    "app-shell": {
+      "tag": "lk-app-shell",
+      "kind": "template",
+      "summary": "页面骨架",
+      "data": {
+        "title": {
+          "type": "string",
+          "default": "",
+          "summary": "页面标题"
+        },
+        "description": {
+          "type": "string",
+          "default": "",
+          "summary": "页面说明"
+        }
+      },
+      "events": {},
+      "slots": {
+        "default": {
+          "summary": "主要内容"
+        },
+        "header": {
+          "summary": "标题栏"
+        },
+        "sidebar": {
+          "summary": "侧栏"
+        },
+        "actions": {
+          "summary": "页面操作"
         }
       }
     }

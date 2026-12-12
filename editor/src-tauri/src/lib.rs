@@ -2,6 +2,7 @@ mod custom_pools;
 mod content_refs;
 mod demo;
 mod game;
+mod game_bridge;
 mod game_catalog;
 mod import;
 mod model;
@@ -77,6 +78,23 @@ fn set_game_dir(state: State<AppState>, dir: String) -> Result<(), String> {
 #[tauri::command]
 fn queue_card_grant(entries: Vec<String>) -> Result<game::GrantQueueResult, String> {
     game::queue_card_grant(entries)
+}
+
+#[tauri::command]
+fn read_game_bridge(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let game_dir = state.settings.lock().map_err(|_| "设置读取失败")?.game_dir.clone();
+    game_bridge::read_game_bridge(&game_dir)
+}
+
+#[tauri::command]
+fn queue_game_command(
+    state: State<AppState>,
+    session_id: String,
+    player_id: String,
+    command: String,
+) -> Result<game_bridge::CommandQueued, String> {
+    let game_dir = state.settings.lock().map_err(|_| "设置读取失败")?.game_dir.clone();
+    game_bridge::queue_game_command(&game_dir, &session_id, &player_id, &command)
 }
 
 /// 在自动分配的目录创建内置示例卡包（5 张演示卡 + 占位立绘）；path 省略时同 new_project 自动去重
@@ -651,6 +669,8 @@ pub fn run() {
             open_release_page,
             ensure_runtime,
             queue_card_grant,
+            read_game_bridge,
+            queue_game_command,
             create_demo_project,
             new_project,
             default_projects_root,

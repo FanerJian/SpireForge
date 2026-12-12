@@ -33,9 +33,10 @@
 
 ## LoomKit / Lit
 
-- 界面按钮使用本地 LoomKit 0.2.0，采用 MIT 许可，与项目代码一起分发。
+- 界面按钮使用本地 LoomKit，实际版本记录于 `editor/src/vendor/loomkit/loomkit.version.json`，采用 MIT 许可，与项目代码一起分发。
 - LoomKit 中包含 Lit 3.3.3。其 BSD 3-Clause 许可全文位于 `editor/src/vendor/loomkit/LICENSE.lit`，发布包同时附带该文件。
 - Lit: Copyright (c) 2017 Google LLC. All rights reserved.
+- LoomKit 的 Lucide 图标采用 ISC 许可，全文位于 `editor/src/vendor/loomkit/assets/lucide-LICENSE.txt`，发布包附带 `LICENSE.lucide`。
 
 ## 商标
 

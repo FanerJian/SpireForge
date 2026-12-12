@@ -1,8 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { CardDef, CustomPoolDef, EditorSettings, ProjectMeta, RuntimeCatalog, VanillaCatalog } from './types';
+import type { GameBridgeState } from './gameBridge';
 
 export const api = {
+  readGameBridge: () => invoke<GameBridgeState>('read_game_bridge'),
+  queueGameCommand: (sessionId: string, playerId: string, command: string) =>
+    invoke<{ id: string }>('queue_game_command', { sessionId, playerId, command }),
   detectGameDir: () => invoke<string | null>('detect_game_dir'),
   getSettings: () => invoke<EditorSettings>('get_settings'),
   setGameDir: async (dir: string) => { await invoke<void>('set_game_dir', { dir }); window.dispatchEvent(new Event('spireforge:catalog-reset')); },

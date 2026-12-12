@@ -198,7 +198,7 @@ public abstract class SfCardBase : CardModel
         {
             return;
         }
-        await RunHook("on_enter_combat", effects, null);
+        await SfStartChoice.RunAsync(this, effects);
     }
 
     protected override async Task OnTurnEndInHand(PlayerChoiceContext choiceContext)

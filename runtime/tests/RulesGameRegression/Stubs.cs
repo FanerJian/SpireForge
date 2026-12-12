@@ -151,6 +151,13 @@ namespace MegaCrit.Sts2.Core.Models
         public virtual MegaCrit.Sts2.Core.Localization.LocString Title => new("powers", "");
         public virtual MegaCrit.Sts2.Core.Localization.LocString Description => new("powers", "");
         public PowerModel ToMutable() => (PowerModel)Activator.CreateInstance(GetType())!;
+        public PowerModel MutableClone()
+        {
+            var clone = (PowerModel)MemberwiseClone();
+            clone.DeepCloneFields();
+            return clone;
+        }
+        protected virtual void DeepCloneFields() { }
         public void SetAmount(int amount) => Amount = amount;
         public void Flash() { }
         public virtual Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side, IReadOnlyList<Creature> participants, ICombatState combat) => Task.CompletedTask;

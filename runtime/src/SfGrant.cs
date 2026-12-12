@@ -130,9 +130,11 @@ public static class SfGrant
     private static List<string> TakeQueue()
     {
         var entries = new List<string>();
+        var claimed = QueuePath + "." + Guid.NewGuid().ToString("N") + ".processing";
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(QueuePath));
+            File.Move(QueuePath, claimed);
+            using var doc = JsonDocument.Parse(File.ReadAllText(claimed));
             if (doc.RootElement.TryGetProperty("entries", out var arr)
                 && arr.ValueKind == JsonValueKind.Array)
             {
@@ -160,11 +162,11 @@ public static class SfGrant
         }
         try
         {
-            File.Delete(QueuePath);
+            File.Delete(claimed);
         }
         catch (Exception)
         {
-            // 删不掉就留着，下轮重新消费（消费失败重读的风险远小于误删用户意图）
+            // 已认领文件独立保留，后续轮询只接收新的队列文件。
         }
         return entries;
     }
@@ -184,10 +186,8 @@ public static class SfGrant
             {
                 return;
             }
-            var player = run.Players.FirstOrDefault();
-            if (player == null)
+            if (!SfGameBridge.CanQueueLegacyGrant)
             {
-                SpireForge.Api.SfLog.Error("grant queue skipped: run has no player");
                 return;
             }
             var entries = TakeQueue();
@@ -195,32 +195,11 @@ public static class SfGrant
             {
                 return;
             }
-            SpireForge.Api.SfLog.Info(
-                $"grant queue: {entries.Count} card(s) -> run deck (permanent)");
-            _ = GrantAllAsync(player, entries);
+            SfGameBridge.QueueLegacyGrant(entries);
         }
         catch (Exception e)
         {
             SpireForge.Api.SfLog.Error($"consume grant queue failed: {e}");
-        }
-    }
-
-    private static async Task GrantAllAsync(Player player, List<string> entries)
-    {
-        foreach (var entry in entries)
-        {
-            try
-            {
-                var err = await GrantAsync(player, entry);
-                if (err != null)
-                {
-                    SpireForge.Api.SfLog.Error($"grant {entry} FAILED: {err}");
-                }
-            }
-            catch (Exception e)
-            {
-                SpireForge.Api.SfLog.Error($"grant {entry} failed: {e}");
-            }
         }
     }
 

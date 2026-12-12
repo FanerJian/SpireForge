@@ -31,13 +31,16 @@ public static class PackLoader
     /// <summary>Entry → 所属 packId（用于立绘 res 路径与日志）</summary>
     public static readonly Dictionary<string, string> PackOf = new();
 
+    public static readonly Dictionary<string, string> ContentHashes = new(StringComparer.Ordinal);
+
     public static void ScanAllMods()
     {
         Defs.Clear();
         PackOf.Clear();
+        ContentHashes.Clear();
         SfPngLoader.ResetNamespaces();
         var seen = new HashSet<string>();
-        foreach (var mod in ModManager.GetLoadedMods())
+        foreach (var mod in ModManager.GetLoadedMods().OrderBy(mod => mod.manifest?.id, StringComparer.Ordinal))
         {
             var modId = mod.manifest?.id;
             if (string.IsNullOrEmpty(modId) || modId == "SpireForgeRuntime")
@@ -62,11 +65,17 @@ public static class PackLoader
             Log.Warn($"SPIREFORGE: cannot open {cardsDir}");
             return;
         }
+        var files = new List<string>();
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
         dir.ListDirBegin();
-        string name = dir.GetNext();
-        while (!string.IsNullOrEmpty(name))
+        for (var name = dir.GetNext(); !string.IsNullOrEmpty(name); name = dir.GetNext())
         {
-            if (!dir.CurrentIsDir() && name.EndsWith(".json"))
+            if (!dir.CurrentIsDir() && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                files.Add(name);
+        }
+        dir.ListDirEnd();
+        foreach (var name in files.OrderBy(name => name, StringComparer.Ordinal))
+        {
             {
                 string path = $"{cardsDir}/{name}";
                 try
@@ -77,6 +86,7 @@ public static class PackLoader
                         throw new System.IO.InvalidDataException("Card json exceeds 16 MiB");
                     }
                     var raw = f.GetAsText();
+                    hashes[name] = SfContentFingerprint.TextHash(raw);
                     var def = JsonSerializer.Deserialize<SfCardDef>(raw, JsonOpts);
                     if (def == null || string.IsNullOrWhiteSpace(def.Id))
                     {
@@ -121,9 +131,8 @@ public static class PackLoader
                     Log.Error($"SPIREFORGE: failed to parse {path}: {e.Message}");
                 }
             }
-            name = dir.GetNext();
         }
-        dir.ListDirEnd();
+        ContentHashes[modId] = SfContentFingerprint.Hash(hashes);
     }
 }
 

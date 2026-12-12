@@ -235,4 +235,20 @@ await Apply(numericForms.Context, numericStatus, 3);
 var numericPower = SfRulePower.Find(numericForms.Player.Creature, "test", "numbers")!;
 await numericPower.AfterSideTurnEnd(numericForms.Context.Choice!, CombatSide.Player, [numericForms.Player.Creature]);
 Assert(numericPower.Amount == 2, "Mathematical integer status metadata did not execute.");
+JsonElement Source(CardModel card) => JsonSerializer.SerializeToElement(new { card.Id.Entry });
+var capturedStatus = numericPower.Capture(Source);
+Assert(capturedStatus.GetProperty("Turn").GetInt32() == numericForms.Player.PlayerCombatState.TurnNumber
+    && capturedStatus.GetProperty("Triggers").GetInt32() == 1, "Status capture lost its trigger budget.");
+Assert(capturedStatus.GetProperty("Source").GetProperty("Entry").GetString() == "NUMERIC_FORMS"
+    && capturedStatus.GetProperty("Pack").GetString() == "test"
+    && capturedStatus.GetProperty("Definition").GetProperty("id").GetString() == "numbers",
+    "Status capture lost the source or status definition.");
+var clonedStatus = (SfRulePower)numericPower.MutableClone();
+Assert(clonedStatus.Capture(Source).GetRawText() == capturedStatus.GetRawText(), "Cloning dropped the weak status payload.");
+numericForms.Player.PlayerCombatState.TurnNumber++;
+await numericPower.AfterSideTurnEnd(numericForms.Context.Choice!, CombatSide.Player, [numericForms.Player.Creature]);
+Assert(clonedStatus.Capture(Source).GetRawText() == capturedStatus.GetRawText(), "Cloned status shares its trigger budget with the original.");
+Assert(numericPower.Capture(Source).GetRawText() != capturedStatus.GetRawText(), "Different status trigger budgets have identical captures.");
+Assert(!capturedStatus.TryGetProperty("Firing", out _) && !capturedStatus.TryGetProperty("TextKey", out _)
+    && !capturedStatus.TryGetProperty("Icon", out _), "Status capture includes presentation caches.");
 Console.WriteLine($"Rules game regression passed ({assertions} assertions).");

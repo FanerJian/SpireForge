@@ -19,6 +19,7 @@ const PublishPanel = lazy(() => import('./components/PublishPanel'));
 const ProjectSettingsModal = lazy(() => import('./components/ProjectSettingsModal'));
 const UpdateModal = lazy(() => import('./components/UpdateModal'));
 const BackupRecoveryModal = lazy(() => import('./components/BackupRecoveryModal'));
+const GameToolsPanel = lazy(() => import('./components/GameToolsPanel'));
 
 function Toast({ msg }: { msg: string }) {
   return (
@@ -28,7 +29,7 @@ function Toast({ msg }: { msg: string }) {
   );
 }
 
-function Toolbar({ onPublish, onSettings, onRecovery }: { onPublish: () => void; onSettings: () => void; onRecovery: () => void }) {
+function Toolbar({ onPublish, onSettings, onRecovery, onGameTools }: { onPublish: () => void; onSettings: () => void; onRecovery: () => void; onGameTools: () => void }) {
   const { meta, dirtyIds, persistAll, closeProject, showToast, undoStack, redoStack, undo, redo, historyBusy } = useStore(useShallow(s => ({
     meta: s.meta, dirtyIds: s.dirtyIds, persistAll: s.persistAll, closeProject: s.closeProject,
     showToast: s.showToast, undoStack: s.undoStack, redoStack: s.redoStack,
@@ -75,6 +76,7 @@ function Toolbar({ onPublish, onSettings, onRecovery }: { onPublish: () => void;
         {dirty ? t('app.saveDirty', { n: dirtyIds.length }) : t('app.saved')}
       </button>
       <KitButton onClick={onPublish} variant="primary">{t('app.publish')}</KitButton>
+      <KitButton onClick={onGameTools}>{t('gameTools.title')}</KitButton>
       <button
         onClick={onSettings}
         className="whitespace-nowrap rounded-md border border-white/10 px-2.5 py-1.5 text-xs text-slate-500 transition hover:border-white/25 hover:text-slate-300"
@@ -186,6 +188,7 @@ export default function App() {
   })));
   const [publishing, setPublishing] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [gameToolsOpen, setGameToolsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
   const t = useT();
@@ -252,7 +255,7 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col bg-[var(--lk-color-bg)] text-slate-200">
-      <Toolbar onPublish={() => setPublishing(true)} onSettings={() => setSettingsOpen(true)} onRecovery={() => setRecovering(true)} />
+      <Toolbar onPublish={() => setPublishing(true)} onSettings={() => setSettingsOpen(true)} onRecovery={() => setRecovering(true)} onGameTools={() => setGameToolsOpen(true)} />
       <Suspense fallback={<div role="status" className="flex flex-1 items-center justify-center text-sm text-slate-400">{t('projects.loading')}</div>}>
       <div className="sf-workspace">
         <div className="sf-library">
@@ -267,6 +270,7 @@ export default function App() {
       <Suspense fallback={null}>
       {publishing && <PublishPanel onClose={() => setPublishing(false)} />}
       {recovering && <BackupRecoveryModal onClose={() => setRecovering(false)} />}
+      {gameToolsOpen && <GameToolsPanel onClose={() => setGameToolsOpen(false)} />}
       {settingsOpen && <ProjectSettingsModal onClose={() => setSettingsOpen(false)} />}
       {updateInfo && <UpdateModal info={updateInfo} />}
       </Suspense>

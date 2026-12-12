@@ -545,6 +545,42 @@ await Check("reentrant rule handlers inherit the ambient depth and budget", asyn
     Assert(SfRulesBudget.Current == null, "Ambient scope was not restored");
     SfEffects.Unregister("rule_reenter");
 });
+await Check("counter capture uses stable player pack key scope ordering", () =>
+{
+    var combat = new TestCombat();
+    var firstPlayer = new Player();
+    var secondPlayer = new Player();
+    firstPlayer.Creature.CombatState = combat;
+    secondPlayer.Creature.CombatState = combat;
+    object[] players = [firstPlayer, secondPlayer];
+    var firstCard = new CardModel { Owner = firstPlayer };
+    var secondCard = new CardModel { Owner = secondPlayer };
+    firstCard.Id.Entry = "CAPTURE_A";
+    secondCard.Id.Entry = "CAPTURE_B";
+    PackLoader.PackOf[firstCard.Id.Entry] = "a";
+    PackLoader.PackOf[secondCard.Id.Entry] = "b";
+    var entries = new[] { (Card: secondCard, Key: "z", Scope: "turn", Value: 5m),
+        (Card: firstCard, Key: "z", Scope: "combat", Value: 7m),
+        (Card: firstCard, Key: "a", Scope: "turn", Value: 9m) };
+    foreach (var entry in entries)
+        SfRulesValues.SetCounter(Context(entry.Card), entry.Key, entry.Scope, "set", entry.Value);
+    var first = JsonSerializer.Serialize(SfRulesValues.Capture(combat, players));
+    Assert(first == JsonSerializer.Serialize(SfRulesValues.Capture(combat, players)), "Repeated capture changed counter order");
+    var captured = SfRulesValues.Capture(combat, players);
+    Assert(captured[0].Player == 0 && captured[0].Key == "a" && captured[^1].Player == 1,
+        "Capture did not use run-player order before ordinal keys");
+    var reversedCombat = new TestCombat();
+    firstPlayer.Creature.CombatState = reversedCombat;
+    secondPlayer.Creature.CombatState = reversedCombat;
+    foreach (var entry in entries.Reverse())
+        SfRulesValues.SetCounter(Context(entry.Card), entry.Key, entry.Scope, "set", entry.Value);
+    Assert(first == JsonSerializer.Serialize(SfRulesValues.Capture(reversedCombat, players)),
+        "Counter registration order changed the capture");
+    SfRulesValues.SetCounter(Context(firstCard), "a", "turn", "add", 1m);
+    Assert(first != JsonSerializer.Serialize(SfRulesValues.Capture(reversedCombat, players)),
+        "Different counter values have identical captures");
+    return Task.CompletedTask;
+});
 if (failures.Count > 0) throw new Exception(string.Join(Environment.NewLine, failures));
 Console.WriteLine("PASS production rules interpreter regressions with controlled game boundaries.");
 

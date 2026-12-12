@@ -340,7 +340,9 @@ public static class SfVanillaOverride
         {
             return true;
         }
-        __result = SfEffectEngine.RunAsync(model, effects, ctx, null, trigger, useVarBinding: false);
+        __result = trigger == "on_enter_combat"
+            ? SfStartChoice.RunAsync(model, effects)
+            : SfEffectEngine.RunAsync(model, effects, ctx, null, trigger, useVarBinding: false);
         return false;
     }
 

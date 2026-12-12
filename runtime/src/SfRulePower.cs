@@ -40,6 +40,33 @@ public sealed class SfRulePower : PowerModel
     }
 
     private static readonly ConditionalWeakTable<PowerModel, Payload> Payloads = new();
+    // MemberwiseClone carries this reference into DeepCloneFields, where the weak entry is rebuilt.
+    private Payload? _clonePayload;
+
+    internal JsonElement Capture(Func<CardModel, JsonElement> captureSource)
+    {
+        if (!Payloads.TryGetValue(this, out var payload))
+            throw new InvalidOperationException("SpireForge rule status is missing its combat payload.");
+        return JsonSerializer.SerializeToElement(new
+        {
+            Source = captureSource(payload.Source), payload.Pack, payload.Id,
+            payload.Definition, payload.Statuses, payload.Turn, payload.Triggers,
+        });
+    }
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        if (_clonePayload == null) return;
+        var original = _clonePayload;
+        _clonePayload = new Payload
+        {
+            Source = original.Source, Pack = original.Pack, Id = original.Id,
+            Definition = original.Definition.Clone(), Statuses = original.Statuses.Clone(),
+            TextKey = original.TextKey, Turn = original.Turn, Triggers = original.Triggers,
+        };
+        Payloads.Add(this, _clonePayload);
+    }
 
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
@@ -108,12 +135,13 @@ public sealed class SfRulePower : PowerModel
         }
         var power = (SfRulePower)ModelDb.Power<SfRulePower>().ToMutable();
         var identity = pack + "\n" + id + "\n" + definition.GetRawText();
-        Payloads.Add(power, new Payload
+        power._clonePayload = new Payload
         {
             Source = context.Card, Pack = pack, Id = id,
             Definition = definition.Clone(), Statuses = statuses.Clone(),
             TextKey = "SF_RULE_POWER_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))),
-        });
+        };
+        Payloads.Add(power, power._clonePayload);
         await PowerCmd.Apply(choice, power, owner, StackedAmount(0, amount, definition),
             context.Card.Owner.Creature, context.Card);
         EnforceMaximum(power, definition);

@@ -3,6 +3,8 @@
 > SpireForge Runtime 是常驻 mod（`mods/SpireForgeRuntime/`），负责在游戏内
 > 解释用户卡包的数据并动态创建卡牌。本文档面向接手维护者。
 
+Runtime 0.3.0 的多人内容握手、规则状态校验与编辑器快捷命令见 [联机与游戏工具](MULTIPLAYER.md)。当前本地适配目标为 v0.113.1 public-beta。
+
 ## 一、构建
 
 ```bash
@@ -37,7 +39,7 @@ Godot 源生成器缺失 → 引擎回调（`ResourceFormatLoader._Load` 等 GDV
 | `SfEvents.cs` | 对外扩展 API：生命周期事件总线（BeforeEffect/AfterEffect/CardGranted，订阅者异常隔离） |
 | `SfGrant.cs` | 「添加至卡组」文件桥：sf_grant.json 排队、Runtime 每帧轮询即时消费（战斗外入组 / 战斗中额外塞手牌；启动时清上个会话的遗留清单，登记不跨会话） |
 | `SfCatalogExport.cs` | 游戏内容目录导出：全部已加载力量/怪物/卡牌（原版+mod）写 `spireforge-catalog.json`，供编辑器下拉合并展示 mod buff 等 |
-| `SfGrantConsoleCmd.cs` | 控制台命令 `sf_grant`（列出/永久拿卡，调试模式） |
+| `SfGrantConsoleCmd.cs` | 控制台命令 `sf_grant`（列出/永久拿卡，普通 Mod 会话可用，支持同步行动） |
 | `SfKaka.cs` | 战斗中生成敌人 + 实例级改名（ConditionalWeakTable 标记 + Title getter 后缀 + loc 词条注入） |
 | `SfHookTestCmd.cs` | 调试自测控制台命令 `sf_hooktest`（自动验证钩子/自定义效果，debug 模式） |
 | `EmitCardFactory.cs` | Reflection.Emit 生成卡牌空壳类型（每卡一个类型，ModelId 之必需） |
@@ -220,6 +222,7 @@ cd runtime && dotnet build -c Release
 
 | Runtime 版本 | 游戏版本 | 备注 |
 |---|---|---|
+| 0.3.0 | v0.113.1 public-beta | 内容握手、规则状态校验与同步快捷命令；真实程序集构建及34项接口契约通过，验收范围见MULTIPLAYER.md |
 | 0.2.1 | v0.113.0 public-beta | 真实程序集构建、24项元数据与卡池回归通过；游戏实战验收待完成，见GAME-COMPATIBILITY-0.113.0.md |
 | 0.1.0 | v0.111.0 | 首发；6/6 卡牌 PASS、0 错误；与 BaseLib 448★/RitsuLib 0.6.3 共存验证 |
 

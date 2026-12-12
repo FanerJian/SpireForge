@@ -106,6 +106,18 @@ Godot 编辑器导出的 PCK 里 PNG 已转为 `.ctex` + `.remap`；导出版运
 `ImageTexture`。**只认领 `res://<packId>/` 命名空间内的路径**，否则会拦截游戏自身图集
 （实测教训：不加命名空间过滤会破坏游戏 UI 图集加载）。
 
+## 多人一致性与游戏工具
+
+Runtime 在原版 Mod 版本握手中加入已加载卡包 JSON 和玩法程序集的 SHA-256，卡包与资源名按 Ordinal 顺序扫描。`SfContentFingerprint` 负责有长度边界的稳定摘要，`SfMultiplayer` 负责原版握手挂接。
+
+`SfRulesStateSync` 在原版战斗快照中附加版本化的规则状态摘要，覆盖计数器、自定义状态、延迟效果与来源卡数值。力量复制保留独立行为数据。战斗开始的交互续体使用原版 `HookPlayerChoiceContext`。
+
+编辑器游戏工具经 `game_bridge.rs` 读取 Runtime 的会话快照并原子提交独立请求。`SfGameBridge` 在游戏主线程认领请求，沿 `ConsoleCmdGameAction` 进入原版同步行动队列。目标玩家、请求编号和指令进入同一同步信封，动作完整等待实际命令的异步任务。旧版发卡文件桥复用这一入口。
+
+`gameToolActions.ts` 集中维护添加数量、卡牌选择校验、底层命令适配和回执映射。`GameToolsPanel` 呈现玩家、卡牌名称、添加数量和主牌组移除按钮，运行时命令目录用于能力检查。
+
+文件协议、模块职责、原版版本边界与验收见 [MULTIPLAYER.md](MULTIPLAYER.md)。
+
 ## 编辑器后端模块
 
 | 模块 | 职责 | 关键点 |

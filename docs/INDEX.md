@@ -19,6 +19,7 @@
 | v0.113.0更新适配与使用 | [GAME-COMPATIBILITY-0.113.0.md](GAME-COMPATIBILITY-0.113.0.md) |
 | 程序集兼容性检查工具 | [工具说明](../tools/game-compatibility/README.md) |
 | 游戏运行模块与扩展 API | [RUNTIME-MOD.md](RUNTIME-MOD.md) |
+| 联机适配与游戏工具 | [MULTIPLAYER.md](MULTIPLAYER.md) |
 | 本轮优化、验证及后续方向 | [OPTIMIZATION-2026-11-12.md](OPTIMIZATION-2026-11-12.md) |
 | 历史交接与排障 | [HANDOVER.md](HANDOVER.md) |
 

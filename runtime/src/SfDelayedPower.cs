@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using HarmonyLib;
@@ -46,6 +47,36 @@ public sealed class SfDelayedPower : PowerModel
     }
 
     private static readonly ConditionalWeakTable<PowerModel, Payload> Payloads = new();
+    // The reference survives MemberwiseClone so DeepCloneFields can register the new instance.
+    private Payload? _clonePayload;
+
+    internal JsonElement Capture(Func<CardModel, JsonElement> captureSource)
+    {
+        if (!Payloads.TryGetValue(this, out var payload))
+            throw new InvalidOperationException("SpireForge delayed power is missing its combat payload.");
+        return JsonSerializer.SerializeToElement(new
+        {
+            Source = captureSource(payload.Card), payload.Pack, payload.Effects,
+            payload.EveryTurn, payload.Side, payload.Timing,
+        });
+    }
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        if (_clonePayload == null) return;
+        var original = _clonePayload;
+        _clonePayload = new Payload
+        {
+            Card = original.Card,
+            Effects = JsonSerializer.Deserialize<List<SfEffect>>(JsonSerializer.Serialize(original.Effects))!,
+            EveryTurn = original.EveryTurn, Side = original.Side, Timing = original.Timing,
+            Pack = original.Pack, Icon = original.Icon, TextKey = original.TextKey,
+            NameZh = original.NameZh, NameEn = original.NameEn,
+            DescriptionZh = original.DescriptionZh, DescriptionEn = original.DescriptionEn,
+        };
+        Payloads.Add(this, _clonePayload);
+    }
 
     private const string LocKey = "SF_DELAYED_POWER";
 
@@ -147,6 +178,7 @@ public sealed class SfDelayedPower : PowerModel
         var textBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new[] { payload.NameZh, payload.NameEn, payload.DescriptionZh, payload.DescriptionEn });
         payload.TextKey = LocKey + "_" + System.Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(textBytes));
         Payloads.Add(template, payload);
+        ((SfDelayedPower)template)._clonePayload = payload;
         EnsureLoc();
         await PowerCmd.Apply(
             ctx ?? new ThrowingPlayerChoiceContext(), template, source.Owner.Creature,

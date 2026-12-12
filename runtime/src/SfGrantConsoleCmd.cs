@@ -14,7 +14,7 @@ namespace SpireForge.Runtime;
 /// 无参数 = 列出已安装 SpireForge 卡包的全部 Entry；带参数 = 永久拿卡
 /// （加入本局主牌组；战斗中额外塞一张到手牌）。
 /// 原版 Entry 同样可用（如 sf_grant BASH）。
-/// DebugOnly 保持默认 true —— 拿卡属于测试/自查功能，仅在调试会话出现。
+/// 与编辑器快捷操作共用同步行动，支持普通 Mod 会话。
 /// 游戏通过 ReflectionHelper.GetSubtypesInMods 自动发现本类，无需手动注册。
 /// </summary>
 public sealed class SfGrantConsoleCmd : AbstractConsoleCmd
@@ -26,7 +26,9 @@ public sealed class SfGrantConsoleCmd : AbstractConsoleCmd
     public override string Description =>
         "List SpireForge card entries (no args), or permanently add card(s) to your run deck.";
 
-    public override bool IsNetworked => false;
+    public override bool IsNetworked => true;
+
+    public override bool DebugOnly => false;
 
     public override CmdResult Process(Player? issuingPlayer, string[] args)
     {
@@ -53,6 +55,7 @@ public sealed class SfGrantConsoleCmd : AbstractConsoleCmd
 
     private static async Task GrantAll(Player player, string[] entries)
     {
+        var failures = new List<string>();
         foreach (var raw in entries)
         {
             var entry = raw.Trim().ToUpperInvariant();
@@ -63,13 +66,17 @@ public sealed class SfGrantConsoleCmd : AbstractConsoleCmd
                 {
                     // 成功日志由 GrantAsync 统一记（含是否塞了手牌）
                     SpireForge.Api.SfLog.Error($"sf_grant {entry} FAILED: {err}");
+                    failures.Add(entry + ": " + err);
                 }
             }
             catch (Exception e)
             {
                 SpireForge.Api.SfLog.Error($"sf_grant {entry} failed: {e}");
+                failures.Add(entry + ": " + e.Message);
             }
         }
+        if (failures.Count > 0)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, failures));
     }
 
     public override CompletionResult GetArgumentCompletions(Player? player, string[] args)

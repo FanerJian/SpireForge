@@ -52,6 +52,8 @@ public static class RuntimeEntry
         SfBuiltinEffects.RegisterAll();
 
         var harmony = new Harmony(HarmonyId);
+        SfMultiplayer.Install(harmony);
+        SfRulesStateSync.Install(harmony);
         harmony.Patch(
             typeof(ModelDb).GetMethod(nameof(ModelDb.Init), BindingFlags.Public | BindingFlags.Static),
             prefix: new HarmonyMethod(typeof(RuntimeEntry), nameof(OnModelDbInitPre)),
@@ -71,6 +73,7 @@ public static class RuntimeEntry
         if (Godot.Engine.GetMainLoop() is Godot.SceneTree sceneTree)
         {
             SfGrant.InstallPolling(sceneTree);
+            SfGameBridge.InstallPolling(sceneTree);
             // 目录导出的延时重写：部分 mod 本地化表合并较晚，几秒后重导补全标题/描述
             SfCatalogExport.InstallDeferred(sceneTree, 6.0);
         }
