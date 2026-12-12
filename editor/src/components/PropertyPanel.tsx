@@ -258,7 +258,7 @@ export default function PropertyPanel() {
 
   if (!card) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-slate-600">
+      <div className="sf-fade-in flex h-full items-center justify-center text-sm text-slate-600">
         {t('pp.pickFromLeft')}
       </div>
     );
@@ -266,7 +266,7 @@ export default function PropertyPanel() {
 
   return (
     <fieldset disabled={historyBusy} className="flex h-full min-w-0 flex-col">
-      <div className="sf-editor-heading"><div><p className="sf-section-label mb-1">{lang === 'en' ? 'CARD EDITOR' : '卡牌编辑'}</p><h1>{card.name[lang === 'en' ? 'eng' : 'zhs'] || card.name.zhs || card.name.eng || card.id}</h1></div><p className="sf-muted self-end">{pick(TYPE_LABEL[card.card_type] ?? TYPE_LABEL.Skill, lang)} · {pick(RARITY_LABEL[card.rarity] ?? RARITY_LABEL.Common, lang)}</p></div>
+      <div key={card.id} className="sf-editor-heading sf-card-switch"><div><p className="sf-section-label mb-1">{lang === 'en' ? 'CARD EDITOR' : '卡牌编辑'}</p><h1>{card.name[lang === 'en' ? 'eng' : 'zhs'] || card.name.zhs || card.name.eng || card.id}</h1></div><p className="sf-muted self-end">{pick(TYPE_LABEL[card.card_type] ?? TYPE_LABEL.Skill, lang)} · {pick(RARITY_LABEL[card.rarity] ?? RARITY_LABEL.Common, lang)}</p></div>
       <div className="sf-editor-tabs">
         {([['basic', t('pp.tabBasic')], ['effects', t('pp.tabEffects')], ['look', t('pp.tabLook')], ['loc', t('pp.tabLoc')]] as [typeof tab, string][]).map(([k, l]) => (
           <button
@@ -307,10 +307,12 @@ export default function PropertyPanel() {
       </div>
 
       <div ref={panelRef} className="sf-editor-content min-h-0 flex-1 overflow-y-auto">
-        {tab === 'basic' && <BasicTab card={card} />}
-        {tab === 'effects' && <EffectsTab key={`${card.id}:${fieldFocus?.sequence ?? 0}`} card={card} />}
-        {tab === 'look' && <LookTab key={card.id} card={card} />}
-        {tab === 'loc' && <LocTab key={`${card.id}:${fieldFocus?.sequence ?? 0}`} card={card} />}
+        <div key={tab} className="sf-tab-switch">
+          {tab === 'basic' && <BasicTab card={card} />}
+          {tab === 'effects' && <EffectsTab key={`${card.id}:${fieldFocus?.sequence ?? 0}`} card={card} />}
+          {tab === 'look' && <LookTab key={card.id} card={card} />}
+          {tab === 'loc' && <LocTab key={`${card.id}:${fieldFocus?.sequence ?? 0}`} card={card} />}
+        </div>
       </div>
     </fieldset>
   );

@@ -7,11 +7,18 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Effects/SfEffectEngine.cs" Link="SfEffectEngine.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.Targets.cs" Link="SfEffectEngine.Targets.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.Combat.cs" Link="SfEffectEngine.Combat.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.Resources.cs" Link="SfEffectEngine.Resources.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.Summon.cs" Link="SfEffectEngine.Summon.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.Special.cs" Link="SfEffectEngine.Special.cs" />
+    <Compile Include="../../src/Effects/SfEffectResolvers.cs" Link="SfEffectResolvers.cs" />
     <Compile Include="../../src/Effects/SfBuiltinEffects.cs" Link="SfBuiltinEffects.cs" />
     <Compile Include="../../src/Api/SfEffects.cs" Link="SfEffects.cs" />
     <Compile Include="../../src/Api/SfEvents.cs" Link="SfEvents.cs" />
     <Compile Include="../../src/Api/SfEffectDescriptor.cs" Link="SfEffectDescriptor.cs" />
     <Compile Include="../../src/Core/SfCardDef.cs" Link="SfCardDef.cs" />
+    <Compile Include="../../src/Core/SfCardVisualDef.cs" Link="SfCardVisualDef.cs" />
     <Compile Include="../../src/Rules/SfRulesBudget.cs" Link="SfRulesBudget.cs" />
     <Compile Include="../../src/Rules/SfRulesValues.cs" Link="SfRulesValues.cs" />
     <Compile Include="../../src/Rules/SfRulesValidation.cs" Link="SfRulesValidation.cs" />

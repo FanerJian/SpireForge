@@ -48,7 +48,13 @@ check('power target defaults and independent Power variables', () => {
   assert.ok(composeHookDescription('on_exhaust', c.effects).zhs.includes('随机敌人 2'));
 });
 check('variable names match the C# naming contract, including duplicate kinds', () => {
-  const runtime = fs.readFileSync(path.resolve(__dirname, '../../runtime/src/Effects/SfEffectEngine.cs'), 'utf8');
+  // 变量命名表在 Runtime 的 SfEffect* 源文件里（族文件与解析器都可能持有）；
+  // 只认「契约」不认具体文件，搬动实现不影响本检查。
+  const effectsDir = path.resolve(__dirname, '../../runtime/src/Effects');
+  const runtime = fs.readdirSync(effectsDir)
+    .filter((name) => name.startsWith('SfEffect') && name.endsWith('.cs'))
+    .map((name) => fs.readFileSync(path.join(effectsDir, name), 'utf8'))
+    .join('\n');
   const names = [...runtime.matchAll(/SfEffectKind\.(\w+) => "(\w+)"/g)];
   assert.equal(names.length, 15);
   for (const [, runtimeKind, expected] of names) {
@@ -113,14 +119,14 @@ async function checkActions() {
   const projects = new Map();
   const { useStore: store } = load('lib/store.ts', {
     zustand: { create: require('zustand').create },
-    './tauri': { api: {
+    'lib/tauri': { api: {
       saveCard: async () => {}, deleteCard: async () => {}, updateProjectMeta: async () => {},
       openProject: async (root) => structuredClone(projects.get(root)),
       getSettings: async () => ({ game_dir: '', runtime_version: null, uploader_path: null }),
     } },
-    './i18n': { tr: (key) => key },
-    './templates': {},
-    './types': { newCard },
+    'lib/i18n': { tr: (key) => key },
+    'lib/templates': {},
+    'lib/types': { newCard },
   });
   let writes = 0;
   const messages = [];

@@ -10,5 +10,6 @@
     <Compile Include="../../src/Delayed/SfDelayedValues.cs" Link="SfDelayedValues.cs" />
     <Compile Include="../../src/Delayed/SfDelayedText.cs" Link="SfDelayedText.cs" />
     <Compile Include="../../src/Core/SfCardDef.cs" Link="SfCardDef.cs" />
+    <Compile Include="../../src/Core/SfCardVisualDef.cs" Link="SfCardVisualDef.cs" />
   </ItemGroup>
 </Project>

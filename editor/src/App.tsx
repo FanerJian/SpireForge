@@ -23,7 +23,7 @@ const GameToolsPanel = lazy(() => import('./components/GameToolsPanel'));
 
 function Toast({ msg }: { msg: string }) {
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-amber-400/30 bg-[var(--lk-color-surface)]/95 px-4 py-2 text-sm text-amber-200 shadow-xl">
+    <div role="status" aria-live="polite" className="sf-toast pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-amber-400/30 bg-[var(--lk-color-surface)]/95 px-4 py-2 text-sm text-amber-200 shadow-xl">
       {msg}
     </div>
   );
@@ -117,6 +117,7 @@ function PreviewPane() {
   const t = useT();
   const [upgraded, setUpgraded] = useState(false);
   const portraitUrl = usePortrait(projectRoot, card?.portrait, portraitRevision);
+  const sheetUrl = usePortrait(projectRoot, card?.visual?.motion?.sheet, portraitRevision);
 
   useEffect(() => {
     setUpgraded(false);
@@ -157,9 +158,11 @@ function PreviewPane() {
     <div className="sf-preview-pane">
       {card && meta ? (
         <>
-          <div className="flex items-center justify-between"><span className="sf-section-label">{t('pv.title')}</span><label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={upgraded} onChange={e => setUpgraded(e.target.checked)} />{t('pv.upgraded')}</label></div>
-          <div className="sf-preview-card"><div data-card-preview><CardPreview card={card} packId={meta.pack_id} portraitUrl={portraitUrl} upgraded={upgraded} /></div></div>
-          <div className="sf-preview-description sf-readable"><CardDescription card={card} upgraded={upgraded} /></div>
+          <div className="flex items-center justify-between"><span className="sf-section-label">{t('pv.title')}</span><label className="flex cursor-pointer items-center gap-2 text-xs text-slate-400 transition-colors hover:text-slate-200"><input type="checkbox" checked={upgraded} onChange={e => setUpgraded(e.target.checked)} />{t('pv.upgraded')}</label></div>
+          <div key={card.id} className="sf-card-switch sf-preview-stage">
+            <div className="sf-preview-card"><div data-card-preview><CardPreview card={card} packId={meta.pack_id} portraitUrl={portraitUrl} sheetUrl={sheetUrl} upgraded={upgraded} /></div></div>
+          </div>
+          <div key={`${card.id}:${upgraded ? '1' : '0'}`} className="sf-tab-switch sf-preview-description sf-readable"><CardDescription card={card} upgraded={upgraded} /></div>
           <Disclosure title={t('ui.previewTools')} storageKey="preview.actions" className="w-full max-w-[360px]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
             <button onClick={doGrant}
@@ -176,7 +179,7 @@ function PreviewPane() {
           </Disclosure>
         </>
       ) : (
-        <div className="text-sm text-slate-600">{t('pv.empty')}</div>
+        <div className="sf-fade-in text-sm text-slate-600">{t('pv.empty')}</div>
       )}
     </div>
   );
@@ -239,12 +242,12 @@ export default function App() {
   }, []);
 
   if (!settingsReady) {
-    return <div className="flex h-screen items-center justify-center bg-[var(--lk-color-bg)] text-sm text-slate-400">{t('projects.loading')}</div>;
+    return <div className="sf-fade-in flex h-screen items-center justify-center bg-[var(--lk-color-bg)] text-sm text-slate-400">{t('projects.loading')}</div>;
   }
 
   if (!projectRoot || !meta) {
     return (
-      <div className="h-screen text-slate-200">
+      <div className="sf-fade-in h-screen text-slate-200">
         <Welcome />
         <Suspense fallback={null}>{updateInfo && <UpdateModal info={updateInfo} />}</Suspense>
         {toast && <Toast msg={toast} />}
@@ -254,9 +257,9 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[var(--lk-color-bg)] text-slate-200">
+    <div className="sf-fade-in flex h-screen flex-col bg-[var(--lk-color-bg)] text-slate-200">
       <Toolbar onPublish={() => setPublishing(true)} onSettings={() => setSettingsOpen(true)} onRecovery={() => setRecovering(true)} onGameTools={() => setGameToolsOpen(true)} />
-      <Suspense fallback={<div role="status" className="flex flex-1 items-center justify-center text-sm text-slate-400">{t('projects.loading')}</div>}>
+      <Suspense fallback={<div role="status" className="sf-fade-in flex flex-1 items-center justify-center text-sm text-slate-400">{t('projects.loading')}</div>}>
       <div className="sf-workspace">
         <div className="sf-library">
           <CardLibrary />

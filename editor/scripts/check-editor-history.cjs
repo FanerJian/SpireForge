@@ -6,7 +6,10 @@ const { create } = require('zustand');
 const clone = (v) => structuredClone(v);
 const card = (id, cost = 1) => ({ id, cost, name: { zhs: id, eng: id }, portrait: `assets/cards/${id}.png`, portrait_original: `assets/cards/${id}_original.png` });
 // 不加缓存：每个用例都要拿到全新的模块级状态（store 的自动保存定时器、任务句柄）。
-const load = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true, cache: false });
+// 撤销历史、保存队列与各 slice 属 store 领域内部实现，按真实源码递归加载。
+const load = createLoader({
+  root: path.join(__dirname, '../src/lib'), strictStubs: true, cache: false, allowReal: ['lib/store'],
+});
 function session(cards = [card('a'), card('b')], overrides = {}) {
   const disk = new Map(cards.map((c) => [c.id, clone(c)]));
   const meta = { cards: cards.map((c) => c.id), pack_id: 'TestPack', last_version: '1' };
@@ -25,7 +28,13 @@ function session(cards = [card('a'), card('b')], overrides = {}) {
     },
     ...overrides,
   };
-  const { useStore, saveCardPortrait } = load('store.ts', { zustand: { create }, './store/history': load('store/history'), './tauri': { api }, './i18n': { tr: (key, vars) => key + JSON.stringify(vars ?? {}) }, './templates': {}, './types': { newCard: card } });
+  // 替身按模块身份声明（root 相对路径），源文件搬目录或改相对深度都不受影响。
+  const { useStore, saveCardPortrait } = load('store.ts', {
+    zustand: { create },
+    'lib/tauri': { api },
+    'lib/i18n': { tr: (key, vars) => key + JSON.stringify(vars ?? {}) },
+    'lib/types': { newCard: card },
+  });
   useStore.setState({ projectRoot: 'D:/test/current', meta: clone(meta), cards: clone(cards), selectedId: cards[0].id });
   return { s: useStore, disk, writes, savePortrait: saveCardPortrait };
 }
@@ -231,6 +240,62 @@ async function run() {
     assert.equal(cache.load('D:/pack', 'a.png', 1), replacement);
     assert.equal(calls, 3);
     checks.push('evicted thumbnail request failure preserves a newer request with the same key');
+  }
+  {
+    const { s, disk } = session([card('a'), card('b'), card('c')], {
+      updateProjectMeta: async (m) => { meta = m; },
+    });
+    let meta;
+    await s.getState().createCard();
+    assert.equal(s.getState().cards.length, 4);
+    const created = s.getState().cards[3];
+    assert.equal(created.id, 'card_4');
+    assert.equal(created.name.zhs, '新卡牌 4');
+    assert.equal(created.name.eng, 'New Card 4');
+    assert.equal(s.getState().selectedId, 'card_4');
+    assert.ok(disk.has('card_4'));
+    checks.push('createCard directly creates a numbered blank card without templates');
+  }
+  {
+    const { s, disk } = session([card('a'), card('b'), card('c')], {
+      updateProjectMeta: async () => {},
+    });
+    const copies = await s.getState().duplicateCards(['a', 'c']);
+    assert.deepEqual(copies.map(c => c.id), ['a_copy', 'c_copy']);
+    assert.equal(s.getState().cards.length, 5);
+    assert.equal(s.getState().selectedId, 'c_copy');
+    assert.ok(disk.has('a_copy') && disk.has('c_copy'));
+    checks.push('duplicateCards copies multiple selected cards with unique ids');
+  }
+  {
+    const { s, disk } = session([card('a'), card('b'), card('c')]);
+    const res = await s.getState().removeCards(['a', 'c']);
+    assert.deepEqual(res.deleted, ['a', 'c']);
+    assert.deepEqual(res.failed, []);
+    assert.deepEqual(s.getState().cards.map(c => c.id), ['b']);
+    assert.equal(s.getState().selectedId, 'b');
+    assert.ok(!disk.has('a') && !disk.has('c') && disk.has('b'));
+    await s.getState().undo();
+    await s.getState().undo();
+    assert.deepEqual(s.getState().cards.map(c => c.id), ['a', 'b', 'c']);
+    assert.deepEqual(s.getState().meta.cards, ['a', 'b', 'c']);
+    checks.push('removeCards deletes multiple cards and restores original order across sequential undo');
+  }
+  {
+    const { s, disk } = session([card('a'), card('b'), card('c')], {
+      deleteCard: async (id) => {
+        if (id === 'b') throw new Error('locked');
+        disk.delete(id);
+      },
+    });
+    s.getState().select('a');
+    const res = await s.getState().removeCards(['a', 'b']);
+    assert.deepEqual(res.deleted, ['a']);
+    assert.equal(res.failed.length, 1);
+    assert.equal(res.failed[0].id, 'b');
+    assert.deepEqual(s.getState().cards.map(c => c.id), ['b', 'c']);
+    assert.equal(s.getState().selectedId, 'b');
+    checks.push('removeCards synchronizes partial deletions when one card fails');
   }
   console.log(JSON.stringify({ passed: checks.length, checks }, null, 2));
 }

@@ -292,6 +292,10 @@ public sealed class SfCardDef
     [JsonPropertyName("portrait")]
     public string Portrait { get; set; } = "";
 
+    /// <summary>卡面动效：动态卡图 + 闪光（缺省 = 纯静态卡图，与原版一致）。</summary>
+    [JsonPropertyName("visual")]
+    public SfCardVisual? Visual { get; set; }
+
     [JsonPropertyName("effects")]
     public List<SfEffect> Effects { get; set; } = [];
 

@@ -146,6 +146,39 @@ fn pack_card_icons(
     })
 }
 
+/// 卡面动效图集打包：`assets/cards/<file>` → PCK 内 `images/cards/<file>`，字节入 files。
+/// 图集缺失时清空 sheet；动效整段为空时置 None，保持卡牌 JSON 简洁。
+fn pack_card_visual(
+    card: &mut CardDef,
+    root: &str,
+    pack_id: &str,
+    files: &mut BTreeMap<String, Vec<u8>>,
+) -> Result<(), String> {
+    let Some(visual) = card.visual.as_mut() else { return Ok(()); };
+    if let Some(motion) = visual.motion.as_mut() {
+        let sheet = motion.sheet.trim().to_string();
+        if !sheet.is_empty() {
+            crate::project::validate_rel_path(&sheet)?;
+            let source = PathBuf::from(root).join(&sheet);
+            if source.exists() {
+                let bytes = crate::project::read_portrait_bytes(root, &sheet)?;
+                let filename = source.file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| format!("{}_frame.png", card.id));
+                motion.sheet = format!("images/cards/{filename}");
+                files.insert(format!("res://{pack_id}/images/cards/{filename}"), bytes);
+            } else {
+                motion.sheet = String::new();
+            }
+        }
+    }
+    let motion_empty = visual.motion.as_ref().map_or(true, |m| m.sheet.trim().is_empty());
+    if motion_empty && visual.shine.is_empty() {
+        card.visual = None;
+    }
+    Ok(())
+}
+
 pub fn prepare_cards(root: &str, cards: &[CardDef]) -> Result<Vec<CardDef>, String> {
     let statuses = if crate::project::meta_path(root).exists() {
         crate::project::read_meta(root)?.rule_statuses
@@ -206,6 +239,9 @@ pub fn build_pack_files(
                 packed_card.portrait = String::new();
             }
         }
+        // 卡面动效图集：项目相对路径 → PCK 内 images/cards/<文件名>（与立绘同款约定）。
+        // 文件缺失时清空 sheet（Runtime 侧回落静态立绘，不影响卡牌可用性）。
+        pack_card_visual(&mut packed_card, root, pack_id, &mut files)?;
 
         // 卡牌定义（不含本地化文本；文本进 localization 表）
         let raw = serde_json::to_vec_pretty(&packed_card).map_err(|e| e.to_string())?;
@@ -740,6 +776,57 @@ mod tests {
         let files = build_pack_files(dir.to_str().unwrap(), "TestPack", &[card]).unwrap();
         let value: serde_json::Value = serde_json::from_slice(&files["res://TestPack/cards/safe.json"]).unwrap();
         assert_eq!(value["portrait"], "");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn card_visual_sheet_is_packed_and_missing_sheet_falls_back() {
+        use crate::model::{CardMotionDef, CardShineDef, CardVisualDef};
+        use std::fs;
+
+        let dir = std::env::temp_dir().join("sf_publish_visual_sheet");
+        fs::create_dir_all(dir.join("assets/cards")).unwrap();
+        fs::write(dir.join("assets/cards/mover_frame.png"), b"sheet").unwrap();
+
+        let mut card = CardDef {
+            id: "mover".into(),
+            visual: Some(CardVisualDef {
+                motion: Some(CardMotionDef {
+                    mode: "frames".into(),
+                    sheet: "assets/cards/mover_frame.png".into(),
+                    columns: 4, rows: 1, frames: 4, fps: 10.0, r#loop: true,
+                    ..Default::default()
+                }),
+                shine: vec![CardShineDef { kind: "sweep".into(), intensity: 0.5, ..Default::default() }],
+            }),
+            ..Default::default()
+        };
+
+        // 图集随卡入包，JSON 内路径改写为 PCK 形态
+        let files = build_pack_files(dir.to_str().unwrap(), "MovePack", &[card.clone()]).unwrap();
+        assert_eq!(
+            files.get("res://MovePack/images/cards/mover_frame.png").map(|b| b.as_slice()),
+            Some(b"sheet".as_slice())
+        );
+        let value: serde_json::Value =
+            serde_json::from_slice(&files["res://MovePack/cards/mover.json"]).unwrap();
+        assert_eq!(value["visual"]["motion"]["sheet"], "images/cards/mover_frame.png");
+        assert_eq!(value["visual"]["shine"][0]["kind"], "sweep");
+
+        // 图片缺失：sheet 清空；仍有闪光时保留 visual，仅 motion 失效
+        card.visual.as_mut().unwrap().motion.as_mut().unwrap().sheet = "assets/cards/gone.png".into();
+        let files = build_pack_files(dir.to_str().unwrap(), "MovePack", &[card.clone()]).unwrap();
+        let value: serde_json::Value =
+            serde_json::from_slice(&files["res://MovePack/cards/mover.json"]).unwrap();
+        assert_eq!(value["visual"]["motion"]["sheet"], "");
+        assert_eq!(value["visual"]["shine"][0]["kind"], "sweep");
+
+        // 只有空 motion、无闪光：整段 visual 不写入 JSON，保持卡牌定义简洁
+        card.visual.as_mut().unwrap().shine.clear();
+        let files = build_pack_files(dir.to_str().unwrap(), "MovePack", &[card]).unwrap();
+        let value: serde_json::Value =
+            serde_json::from_slice(&files["res://MovePack/cards/mover.json"]).unwrap();
+        assert!(value.get("visual").is_none());
         let _ = fs::remove_dir_all(dir);
     }
 

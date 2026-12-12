@@ -1,8 +1,9 @@
 import React from 'react';
-import type { CardDef } from '../lib/types';
+import type { CardDef, CardMotionMode, CardShineDef } from '../lib/types';
 import { HOOK_FIELDS } from '../lib/types';
 import { cardEntry, pascalToSnake } from '../lib/entry';
 import { previewEffectVars } from '../lib/description';
+import { motionCssVars, shineCssVars, sparkleStars } from '../lib/cardVisualTiming';
 import { HOOK_LABEL, pick, RARITY_LABEL, TYPE_LABEL, useLang, useT } from '../lib/i18n';
 
 /** 卡牌类型 → 框体配色 */
@@ -25,6 +26,12 @@ const RARITY_GLOW: Record<string, string> = {
 const W = 550;
 const H_NORMAL = 418;
 const H_ANCIENT = Math.round((W * 852) / 606); // 先古原图 606×852 ≈ 250×351，等比 → 550×773
+
+/** 卡图窗口几何：普通卡左右各留 16px（对应下方 left-4 / right-4）、高度占卡面 58%；先古卡满幅。 */
+const ART_INSET = 16;
+const ART_HEIGHT_RATIO = 0.58;
+const artWidthOf = (ancient: boolean): number => (ancient ? W : W - ART_INSET * 2);
+const artHeightOf = (ancient: boolean): number => (ancient ? H_ANCIENT : Math.round(H_NORMAL * ART_HEIGHT_RATIO));
 
 type Node = React.ReactNode;
 
@@ -107,10 +114,12 @@ function parseRich(text: string, vars: Record<string, string>, keyBase = 0): Nod
   return out;
 }
 
-export default function CardPreview({ card, packId, portraitUrl, upgraded }: {
+export default function CardPreview({ card, packId, portraitUrl, sheetUrl, upgraded }: {
   card: CardDef;
   packId: string;
   portraitUrl?: string | null;
+  /** 序列帧图集（visual.motion.sheet 的图片地址）；与 portraitUrl 同源读取 */
+  sheetUrl?: string | null;
   upgraded?: boolean;
 }) {
   const t = useT();
@@ -128,10 +137,20 @@ export default function CardPreview({ card, packId, portraitUrl, upgraded }: {
   // 先古卡：整卡满幅立绘（游戏在其上叠加名称/描述），框体更修长
   const ancient = card.rarity === 'Ancient';
   const H = ancient ? H_ANCIENT : H_NORMAL;
+  const visual = card.visual;
+  const motion = visual?.motion;
+  const frames = Math.max(1, motion?.frames ?? motion?.columns ?? 1);
+  const fps = Math.max(1, motion?.fps ?? 8);
+  const framesReady = motion?.mode === 'frames' && Boolean(sheetUrl);
+  const procStyle = motionCssVars(motion) as React.CSSProperties;
+  const shine = (visual?.shine ?? []).filter((s) => s.intensity > 0);
+  const artWidth = artWidthOf(ancient);
+  const artHeight = artHeightOf(ancient);
 
   return (
     <div className="relative select-none" style={{ width: W, height: H }}>
-      <div className="absolute -inset-2 rounded-[28px] opacity-40 blur-lg"
+      {/* 稀有度光晕：纯渐变，不加 filter 模糊——模糊层在动效卡片旁会反复重绘 */}
+      <div className="absolute -inset-2 rounded-[28px] opacity-40"
         style={{ background: `radial-gradient(ellipse at center, ${RARITY_GLOW[card.rarity] ?? '#666'}55, transparent 70%)` }} />
       {/* 框体 */}
       <div
@@ -146,17 +165,38 @@ export default function CardPreview({ card, packId, portraitUrl, upgraded }: {
         <div
           className={
             ancient
-              ? 'absolute inset-0 overflow-hidden rounded-t-2xl border-b border-black/60 bg-[#0b0b12]'
-              : 'absolute left-4 right-4 top-4 h-[58%] overflow-hidden rounded-lg border border-black/60 bg-[#0b0b12]'
+              ? 'sf-art-window absolute inset-0 overflow-hidden rounded-t-2xl border-b border-black/60 bg-[#0b0b12]'
+              : 'sf-art-window absolute left-4 right-4 top-4 h-[58%] overflow-hidden rounded-lg border border-black/60 bg-[#0b0b12]'
           }
         >
-          {portraitUrl ? (
-            <img src={portraitUrl} alt="" className="h-full w-full object-cover" draggable={false} />
+          {framesReady ? (
+            <div className="sf-card-motion">
+              <div
+                className="sf-sprite"
+                style={{
+                  width: `${frames * 100}%`,
+                  backgroundImage: `url(${sheetUrl})`,
+                  animationDuration: `${Math.max(0.05, frames / fps)}s`,
+                  // 不循环时停在最后一帧：终点取 -(N-1)/N、步数取 N-1，两者配合才是均匀分帧
+                  animationTimingFunction: motion?.loop === false
+                    ? `steps(${Math.max(1, frames - 1)})`
+                    : `steps(${frames})`,
+                  animationIterationCount: motion?.loop === false ? 1 : 'infinite',
+                  animationFillMode: motion?.loop === false ? 'forwards' : 'none',
+                  '--sf-sprite-end': motion?.loop === false
+                    ? `${(-(frames - 1) / frames) * 100}%`
+                    : '-100%',
+                } as React.CSSProperties}
+              />
+            </div>
+          ) : portraitUrl ? (
+            <MotionArt mode={motion?.mode ?? 'still'} src={portraitUrl} style={procStyle} />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm text-slate-600">
               {card.portrait ? t('pp.portraitLoadFail') : t('pp.portraitEmpty')}
             </div>
           )}
+          {shine.length > 0 && shine.map((s) => <ShineLayer key={s.kind} shine={s} artWidth={artWidth} artHeight={artHeight} seed={entry} />)}
           {ancient ? (
             <div className="absolute inset-0 bg-gradient-to-b from-[#14141c]/70 via-transparent to-[#14141c]/85" />
           ) : (
@@ -209,6 +249,56 @@ export default function CardPreview({ card, packId, portraitUrl, upgraded }: {
           {t('pv.idInvalid')}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * 程序化微动的立绘：留边放大与位移分层摆放，
+ * 漂移/涟漪的 X、Y 周期不同，需要两层各自的动画（样式规则见 theme.css）。
+ */
+function MotionArt({ mode, src, style }: { mode: CardMotionMode; src: string; style: React.CSSProperties }) {
+  if (mode === 'drift') {
+    return (
+      <div className="sf-art-drift" style={style}>
+        <div className="sf-drift-x"><img className="sf-drift-y" src={src} alt="" draggable={false} /></div>
+      </div>
+    );
+  }
+  if (mode === 'ripple') {
+    return (
+      <div className="sf-art-ripple" style={style}>
+        <div className="sf-ripple-a"><img className="sf-ripple-b" src={src} alt="" draggable={false} /></div>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      className={`h-full w-full object-cover ${mode === 'breathe' ? 'sf-art-breathe' : ''}`}
+      style={style}
+      draggable={false}
+    />
+  );
+}
+
+/** 闪光叠层：颜色/强度/速度/几何全部经 CSS 变量传入，样式规则集中在 theme.css。 */
+function ShineLayer({ shine, artWidth, artHeight, seed }: { shine: CardShineDef; artWidth: number; artHeight: number; seed: string }) {
+  const style = shineCssVars(shine, artWidth, artHeight) as React.CSSProperties;
+  const stars = shine.kind === 'sparkle' ? sparkleStars(seed) : null;
+  return (
+    <div aria-hidden className={`sf-shine sf-shine-${shine.kind}`} style={style}>
+      {stars?.map((star, index) => (
+        <i
+          key={index}
+          style={{
+            left: `${star.x.toFixed(2)}%`,
+            top: `${star.y.toFixed(2)}%`,
+            '--sf-sparkle-phase': star.phase.toFixed(4),
+          } as React.CSSProperties}
+        />
+      ))}
     </div>
   );
 }

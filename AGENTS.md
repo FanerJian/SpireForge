@@ -2,7 +2,7 @@
 
 ## 入口与范围
 
-- 先读 `docs/INDEX.md`、`docs/ARCHITECTURE.md`，按改动范围查阅相关模块文档。
+- 先读 `docs/INDEX.md`、`docs/ARCHITECTURE-RULES.md`、`docs/ARCHITECTURE.md`，按改动范围查阅相关模块文档。
 - React/TypeScript 负责编辑交互与状态，Rust 负责磁盘、导入、校验与发布，C# Runtime 负责游戏 API 和效果执行。共享契约是卡牌 JSON。
 - 修改前检查 `git status --short`，保护现有工作与用户卡包。产物、日志及试验文件放项目 `work/`；发布产物放 `release/`。
 - 提交、推送、工坊发布和实际游戏部署按用户明确请求执行。验证工具只运行本地检查。
@@ -30,8 +30,10 @@
 ## 验证与交付
 
 - 统一入口：`node tools/verify.mjs`；局部用 `--scope frontend|backend|runtime`。
-- 前端 `editor/scripts/check-*.cjs` 与 Runtime `runtime/tests/*/*.csproj` 自动加入验证清单。修复数据损坏、并发和效果执行问题时增加能复现故障的回归。
+- 前端 `editor/scripts/check-*.cjs` 与 Runtime `runtime/tests/*/*.csproj` 自动加入验证清单。
+- 架构规则（`docs/ARCHITECTURE-RULES.md`）由 `tools/check-architecture.mjs` 在所有 scope 下检查：`invoke` 收敛、`lib` 不依赖界面、slice 不依赖组合根、`lib.rs` 只做组合、Runtime 命名空间按目录固定、测试工程清单有效。新增例外改检查器并在文档登记理由。修复数据损坏、并发和效果执行问题时增加能复现故障的回归。
 - 验证日志、命令与退出状态保存在 `work/verification/`。完整 Runtime 构建另按 `docs/BUILD.md` 配置真实游戏程序集。
+- 发布包由 `node tools/package-release.mjs` 组装（白名单与说明模板在 `tools/release/`，占位符取自 `CHANGELOG.md` 的版本条目）；不要手工往 `release/` 里补文件或改校验清单。
 - 视觉和游戏内战斗验证单独记录环境与覆盖范围。收尾说明改动、检查结果和后续事项，更新相关文档。
 
 ## 游戏更新适配

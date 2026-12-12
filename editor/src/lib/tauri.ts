@@ -20,8 +20,6 @@ export const api = {
   defaultProjectsRoot: () => invoke<string>('default_projects_root'),
   listProjects: (legacyPath: string | null = null) =>
     invoke<ProjectLibrary>('list_projects', { legacyPath }),
-  /** 创建内置示例卡包（5 张演示卡：基础模板/力量/自定义效果咔咔/钩子 + 占位立绘），同样自动定位 */
-  createDemoProject: () => invoke<string>('create_demo_project'),
   openProject: (path: string) =>
     invoke<[ProjectMeta, CardDef[]]>('open_project', { path }),
 

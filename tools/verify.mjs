@@ -29,6 +29,8 @@ const env = {
 };
 const steps = [];
 function add(name, command, commandArgs, cwd = root) { steps.push({ name, command, args: commandArgs, cwd }); }
+// 架构规则不分 scope：前端分层、Rust 命令层与 Runtime 目录约定始终受检。
+add('check-architecture', process.execPath, [join(root, 'tools/check-architecture.mjs')]);
 if (scope === 'all' || scope === 'frontend') {
   const editor = join(root, 'editor');
   // New regression scripts join the gate automatically.

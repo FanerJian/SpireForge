@@ -47,6 +47,25 @@ public abstract class SfCardBase : CardModel
     /// <summary>spike 编译卡注册表（正式内容走 PackLoader.Defs）。</summary>
     public static readonly Dictionary<string, SpikeSfCardDef> SpikeDefs = new();
 
+    /// <summary>
+    /// CardModel 实例 → SpireForge 定义（普通卡按类型名反推 Entry；spike 卡走编译期表）。
+    /// 供不参与效果执行、但需要读定义字段的旁路模块使用（如卡面动效 injector），
+    /// 避免它们各自复制 Entry 推导规则。
+    /// </summary>
+    public static SfCardDef? ResolveDef(CardModel model)
+    {
+        if (model == null)
+        {
+            return null;
+        }
+        string entry = IdHelper.EntryOfTypeName(model.GetType().Name);
+        if (PackLoader.Defs.TryGetValue(entry, out var def))
+        {
+            return def;
+        }
+        return SpikeDefs.TryGetValue(entry, out var spike) ? spike.ToRuntimeDef() : null;
+    }
+
     public override string PortraitPath
     {
         get

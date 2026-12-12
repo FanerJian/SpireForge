@@ -152,6 +152,9 @@ SpireForge 是一个**独立桌面 GUI 卡牌编辑器**，用于为《杀戮尖
   占位立绘由 `tools/make-demo-portraits.mjs` 生成（纯 Node PNG 编码）内嵌二进制。
   编辑器自定义效果曾有跨端 bug：TryInvoke 按 kind 名查注册表，编辑器保存的
   {"kind":"custom","handler":"X"} 永远查不到——已修（handler 优先）
+  **已于 2026-12-12 移除**：欢迎页不再提供示例卡包，`demo.rs`、内嵌占位立绘与
+  `tools/make-demo-portraits.mjs` 一并删除；Runtime 的 `demo_kaka` 处理器保留，
+  仍可作为自定义效果示例。
 - **界面中英切换 + 官方译名**（2026-10-02）：工具栏/欢迎页右上角 中/EN 一键切换
   （`lib/i18n.ts` 双语字典 ~190 键，localStorage 持久化；卡面预览跟随界面语言）；
   游戏术语全部换成官方 zhs 本地化（spire-codex 提取，v0.111.0）：储君（曾误"摄政王"）、

@@ -66,6 +66,21 @@
   ],
   "upgrades": { "damage": 4, "block": 0, "draw": 0, "energy": 0, "keywords": [] },
 
+  // ---- 可选：卡面动效（动态卡图 + 闪光；缺省 = 静态卡图）----
+  "visual": {
+    "motion": {
+      "mode": "frames",                 // still|frames|breathe|drift|ripple
+      "sheet": "assets/cards/my_strike_frame.png",  // frames 模式的图集
+      "columns": 8, "rows": 1, "frames": 8,
+      "fps": 10, "loop": true,
+      "speed": 0.5, "amplitude": 0.02   // breathe/drift/ripple 用
+    },
+    "shine": [
+      { "kind": "sweep", "color": "#ffeac0", "intensity": 0.5, "speed": 1, "width": 0.3, "angle": 25 },
+      { "kind": "sparkle", "intensity": 0.4 }
+    ]
+  },
+
   // ---- 以下为可选的原版卡覆盖字段（普通新建卡不需要）----
   "vanilla_id": "BASH",           // 非空 = 不新建卡牌，改写游戏原版 Entry=此值 的卡牌
   "stats": { "Damage": 10 },      // 原版数值覆盖：键=原版 DynamicVar 名，值=覆盖后数值
@@ -310,6 +325,46 @@ gold/spawn/summon 的描述带得失/去向措辞，编辑器生成字面数值�
 - 新做法：直接在效果上写 `upgrade_amount`（全种类支持、每条效果独立）
 - `keywords`：升级后追加的关键词（如 `["Innate"]`）
 - `max_upgrade_level`：>1 为多级升级（游戏默认 1 级；多级需描述用 `:diff()` 表达所有档位）
+
+### 卡面动效（visual）
+
+动态卡图与卡面闪光，两层都叠加在游戏原版卡图节点之上（不改原节点，缺配置时零开销）。
+编辑器入口：立绘页「卡面动效」。任意字段缺省等价于关闭。
+
+**motion（卡图动态）**
+
+| 字段 | 语义 |
+|---|---|
+| `mode` | `still`（缺省）/`frames`（序列帧）/`breathe`（呼吸）/`drift`（漂移）/`ripple`（涟漪） |
+| `sheet` | `frames` 模式的图集：项目相对路径，打包时改写为 `images/cards/<文件名>`；缺失则回落静态立绘 |
+| `columns` / `rows` | 图集网格，帧按**行优先**排列 |
+| `frames` | 有效帧数；越界按 `columns×rows` 收敛 |
+| `fps` | 播放帧率；`≤0` 按 8 处理 |
+| `loop` | `false` 时停在最后一帧 |
+| `speed` / `amplitude` | 程序化微动的速度倍率与幅度（幅度按比例，上限 0.12） |
+
+图集由编辑器在上传动图（GIF/动 WebP/APNG）时自动拆帧合成，**单行横向排列**；
+同时会把首帧补成静态立绘（仅在卡牌原本没有立绘时），因此在牌堆、图鉴等静态场合也正常显示。
+单帧比例建议与卡图窗口一致；不一致时 Runtime 按 `object-fit: cover` 语义居中裁切，不拉伸变形。
+
+**shine（闪光，可叠加数组）**
+
+| `kind` | 效果 | 专属参数 |
+|---|---|---|
+| `sweep` | 斜向扫光带周期掠过 | `angle`（度）、`width`（0–1） |
+| `border` | 卡图窗口四周内发光脉冲 | `width`（0–1） |
+| `holo` | 全息彩虹薄膜流动 | `scale`（色带密度 0.1–3） |
+| `sparkle` | 随机星点闪烁 | — |
+
+通用字段：`color`（`#rrggbb`，缺省用该效果内置色）、`intensity`（0–1，`≤0` 视为关闭）、
+`speed`（节奏倍率）。未知 `kind` 被忽略，不影响其余效果。
+
+**渲染实现**：Runtime 在 `NCard` 的 `_portrait` 上叠加两个 `TextureRect`
+（`__SfCardMotion` / `__SfCardShine`），动画全部由 canvas_item shader 按 `TIME` 推进，
+C# 侧没有逐帧回调；无动效的卡牌不创建任何节点与材质。
+
+**版本**：`visual` 是格式 3 内的可选字段，不改变 `format_version`。旧版编辑器打开并保存会
+静默丢弃该字段（卡牌仍可玩，只是回到静态），因此跨编辑器版本协作时请统一到支持动效的版本。
 
 ### 立绘规格
 - 官方尺寸：普通卡 **250×190**，Ancient 卡 **250×351**；高清惯例 1000×760+

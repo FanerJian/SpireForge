@@ -330,6 +330,70 @@ pub struct UpgradeDef {
     pub keywords: Vec<String>,
 }
 
+/// 卡图动态：序列帧（frames）或程序化微动（breathe/drift/ripple）。
+/// 缺省字段由 Runtime 侧兜底，因此这里只需与 JSON 同形。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardMotionDef {
+    /// still | frames | breathe | drift | ripple
+    pub mode: String,
+    /// 序列帧图集：项目相对路径（打包时改写为 PCK 内 images/cards/<文件名>）
+    pub sheet: String,
+    pub columns: i64,
+    pub rows: i64,
+    pub frames: i64,
+    pub fps: f64,
+    /// 是否循环（false 停在最后一帧）
+    pub r#loop: bool,
+    /// 程序动画速度倍率
+    pub speed: f64,
+    /// 程序动画幅度（比例值，0–0.12）
+    pub amplitude: f64,
+}
+
+impl Default for CardMotionDef {
+    /// 与编辑器出厂参数一致：缺字段时不会退化成 0 帧率 / 0 列。
+    fn default() -> Self {
+        Self {
+            mode: String::new(),
+            sheet: String::new(),
+            columns: 1,
+            rows: 1,
+            frames: 0,
+            fps: 8.0,
+            r#loop: true,
+            speed: 0.5,
+            amplitude: 0.02,
+        }
+    }
+}
+
+/// 单个闪光效果：通用字段 + 按 kind 取用的可选参数。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardShineDef {
+    /// sweep | border | holo | sparkle
+    pub kind: String,
+    /// #rrggbb；空 = 用该效果的默认色
+    pub color: String,
+    pub intensity: f64,
+    pub speed: f64,
+    /// 光带/边缘宽度 0–1
+    pub width: f64,
+    /// 扫光角度（度）
+    pub angle: f64,
+    /// 全息色带密度
+    pub scale: f64,
+}
+
+/// 卡面动效：动态卡图 + 闪光。整体缺省 = 静态卡图，与原版一致。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardVisualDef {
+    pub motion: Option<CardMotionDef>,
+    pub shine: Vec<CardShineDef>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CardDef {
@@ -358,6 +422,9 @@ pub struct CardDef {
     /// 未裁剪原图路径（assets/cards/<id>_original.*）；「重新裁剪」用；打包进 PCK 时剔除
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub portrait_original: Option<String>,
+    /// 卡面动效：动态卡图 + 闪光；缺省 = 纯静态卡图
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual: Option<CardVisualDef>,
     pub name: LocText,
     pub description: LocText,
     pub flavor: LocText,
@@ -415,6 +482,7 @@ impl Default for CardDef {
             max_upgrade_level: 1,
             portrait: String::new(),
             portrait_original: None,
+            visual: None,
             name: LocText::default(),
             description: LocText::default(),
             flavor: LocText::default(),

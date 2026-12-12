@@ -91,6 +91,8 @@ public static class RuntimeEntry
         // 延迟效果力量图标：PowerModel.Icon/BigIcon 非虚属性，后缀改写（仅 SfDelayedPower 实例生效）
         SfDelayedPower.InstallIconHook(harmony);
         SfRulePower.InstallIconHook(harmony);
+        // 卡面动效：动态卡图 + 闪光叠层（NCard 视觉刷新后置，缺配置时不建节点）
+        SfCardVisualInjector.Install(harmony);
         // 拿卡登记只在同一次游戏会话内有效：清掉上个会话遗留的清单
         SfGrant.ClearStaleQueue();
 

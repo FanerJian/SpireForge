@@ -5,7 +5,7 @@ use tauri::State;
 
 use crate::model::CardDef;
 use crate::model::ProjectMeta;
-use crate::{demo, project, project_library, recovery};
+use crate::{project, project_library, recovery};
 use crate::AppState;
 
 use super::{remember_project, require_root};
@@ -21,19 +21,6 @@ pub fn list_projects(legacy_path: Option<String>, state: State<AppState>) -> Res
         if legacy != root { roots.push(legacy); }
     }
     Ok(project_library::list(&root, &roots, legacy_path.as_deref()))
-}
-
-/// 在自动分配的目录创建内置示例卡包（5 张演示卡 + 占位立绘）；path 省略时同 new_project 自动去重
-#[tauri::command]
-pub fn create_demo_project(path: Option<String>, state: State<AppState>) -> Result<String, String> {
-    let path = match path {
-        Some(p) if !p.trim().is_empty() => p,
-        _ => project::auto_project_dir(&project::default_projects_root()?, "Demo")?,
-    };
-    demo::create_demo_project(&path)?;
-    remember_project(&state, &path);
-    *state.project_root.lock().unwrap() = Some(path.clone());
-    Ok(path)
 }
 
 /// 新建项目默认根目录（编辑器目录下 projects\；不可写时回落 Documents），前端展示去向用

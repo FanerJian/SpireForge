@@ -53,6 +53,10 @@ public static class SfVanillaOverride
     public static IEnumerable<(string VanillaId, SfCardDef Def, string ModId)> Applied =>
         Active.Select(kv => (kv.Key, kv.Value, PackOfVanilla.TryGetValue(kv.Key, out var m) ? m : ""));
 
+    /// <summary>entry → 生效中的覆盖定义（卡面动效等按 Entry 反查定义的旁路模块用）。</summary>
+    public static bool TryActive(string entry, out SfCardDef def) =>
+        Active.TryGetValue(entry ?? "", out def!);
+
     /// <summary>收集一个覆盖定义。同一 vanilla_id 重复时返回 false（先到先得）。</summary>
     public static bool Collect(SfCardDef def, string modId)
     {

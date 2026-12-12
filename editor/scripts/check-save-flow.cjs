@@ -1,33 +1,29 @@
 // Run with node scripts/check-save-flow.cjs. Exercises the real store with a controlled disk boundary.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const { create } = require('zustand');
 const { createLoader } = require('./lib/ts-loader.cjs');
 
-// 撤销历史是纯函数模块，直接跑真实实现（store.ts 依赖它记录保存前的快照）。
-const history = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true })('store/history');
+// 撤销历史、保存队列与各 slice 都是 store 领域内部实现：按真实源码递归加载。
+// 不加缓存：每个用例都要拿到全新的模块级状态（自动保存定时器、保存任务句柄）。
+const load = createLoader({
+  root: path.join(__dirname, '../src/lib'), strictStubs: true, cache: false, allowReal: ['lib/store'],
+});
 
-const source = fs.readFileSync(path.join(__dirname, '../src/lib/store.ts'), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const card = (id, value = 1) => ({ id, value, name: { zhs: id, eng: id } });
 const pause = () => new Promise((resolve) => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 
 function store(api, cards = [card('a')]) {
-  const module = { exports: {} };
-  const modules = {
-    zustand: { create }, './store/history': history, './tauri': { api }, './i18n': { tr: () => 'SAVE_FAILED' },
-    './templates': {}, './types': { newCard: card },
-  };
-  new Function('require', 'module', 'exports', compiled)((name) => {
-    assert.ok(modules[name], `Unexpected dependency: ${name}`);
-    return modules[name];
-  }, module, module.exports);
-  const useStore = module.exports.useStore;
+  // 替身按模块身份声明（root 相对路径）：slice 内部 import 深度变化不影响本脚本。
+  const { useStore, runProjectMutation: mutate } = load('store.ts', {
+    zustand: { create },
+    'lib/tauri': { api },
+    'lib/i18n': { tr: () => 'SAVE_FAILED' },
+    'lib/types': { newCard: card },
+  });
   useStore.setState({ projectRoot: 'D:/packs/current', meta: { cards: cards.map((c) => c.id) }, cards, selectedId: cards[0].id, dirtyIds: cards.map((c) => c.id) });
-  return { s: useStore, mutate: module.exports.runProjectMutation };
+  return { s: useStore, mutate };
 }
 
 async function run() {

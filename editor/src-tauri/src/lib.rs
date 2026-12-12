@@ -11,7 +11,6 @@
 mod commands;
 mod custom_pools;
 mod content_refs;
-mod demo;
 mod game;
 mod game_bridge;
 mod game_catalog;
@@ -74,7 +73,6 @@ pub fn run() {
             commands::game::import_custom_pools,
             commands::game::read_game_catalog,
             // 项目
-            commands::project::create_demo_project,
             commands::project::new_project,
             commands::project::default_projects_root,
             commands::project::list_projects,

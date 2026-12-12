@@ -6,6 +6,7 @@ import { Disclosure } from '../ui';
 import PortraitCropper from '../PortraitCropper';
 import { bytesToDataUrl, extOf } from '../../lib/img';
 import { useT } from '../../lib/i18n';
+import CardVisualSection from './CardVisualSection';
 import type { CardDef } from '../../lib/types';
 
 export default function LookTab({ card }: { card: CardDef }) {
@@ -115,6 +116,7 @@ export default function LookTab({ card }: { card: CardDef }) {
         </div>
         </Disclosure>
       )}
+      <CardVisualSection card={card} />
       {crop && (
         <PortraitCropper
           srcUrl={crop.url}

@@ -75,6 +75,14 @@ try
     Method(models + "AbstractModel", "BeforeCombatStart", "System.Threading.Tasks.Task");
     Method(card, "get_HasTurnEndInHandEffect", "System.Boolean");
     Method(card, "get_PortraitPath", "System.String");
+    // 卡面动效挂点（Runtime SfCardVisualInjector）：私有立绘节点 + 三条视觉刷新路径
+    const string ncard = "MegaCrit.Sts2.Core.Nodes.Cards.NCard";
+    const string cardEnums = "MegaCrit.Sts2.Core.Entities.Cards.";
+    Field(ncard, "_portrait", "Godot.TextureRect");
+    Method(ncard, "UpdateVisuals", "System.Void", cardEnums + "PileType pileType",
+        cardEnums + "CardPreviewMode previewMode");
+    Method(ncard, "_Ready", "System.Void");
+    Method(ncard, "OnReturnedFromPool", "System.Void");
     Method(models + "MonsterModel", "get_Title", "MegaCrit.Sts2.Core.Localization.LocString");
     Method(models + "PowerModel", "get_Icon", "Godot.Texture2D");
     Method(models + "PowerModel", "get_BigIcon", "Godot.Texture2D");

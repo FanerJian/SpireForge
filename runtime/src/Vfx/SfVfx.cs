@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
@@ -22,10 +24,29 @@ namespace SpireForge.Runtime;
 /// （反射枚举，游戏更新自动带上新特效）；mod 特效目录 = 扫描 mods/*/{vfx} 下的松散 .tscn。
 /// 播放：内置/内路径走 VfxCmd（官方定位与容器管理），res://scenes/ 之外的路径按同款配方
 /// 直接实例化（VfxCmd 内部固定加 res://scenes/ 前缀，够不到 mod 目录）。
+///
+/// 演出节制（纯粹为了不刺眼，不改变任何结算）：
+///   · 同一目标上的同一特效在极短窗口内只播一次，避免多条效果同帧叠出一片白光；
+///   · 多目标错峰播放，全体命中时特效像波浪一样依次出现，而不是一次性糊成一片；
+///   · 错峰是「投递后不管」：调用方保持同步，延时只影响演出时机，不阻塞也不延长结算。
 /// </summary>
 public static class SfVfx
 {
     private const string ScenesPrefix = "res://scenes/";
+
+    /// <summary>同一 (特效, 目标) 的去重窗口（毫秒）：只拦同帧叠加，拦不住有间隔的多段攻击。</summary>
+    private const int DuplicateWindowMs = 50;
+
+    /// <summary>多目标错峰播放的间隔（秒）。</summary>
+    private const float StaggerSeconds = 0.07f;
+
+    /// <summary>错峰步数上限：目标再多也不拖成一条长队。</summary>
+    private const int MaxStaggerSteps = 6;
+
+    /// <summary>去重表上限：超过即整体清空，避免长时间运行后无界增长。</summary>
+    private const int MaxTrackedKeys = 512;
+
+    private static readonly Dictionary<string, long> LastPlayed = new();
 
     /// <summary>解析后的特效条目（目录导出与编辑器下拉共用）。</summary>
     public sealed record VfxEntry(string Name, string Path, string Source);
@@ -189,6 +210,10 @@ public static class SfVfx
             SfLog.Warn("vfx not found: " + spec);
             return;
         }
+        if (!AllowPlay(path, target))
+        {
+            return;
+        }
         if (path.StartsWith(ScenesPrefix, StringComparison.Ordinal))
         {
             // 官方路径交回 VfxCmd：容器与定位由官方代码管理
@@ -201,6 +226,64 @@ public static class SfVfx
             return; // 无视觉节点（非战斗/图鉴外）时无法定位，放弃演出
         }
         Spawn(path, target.GetVfxContainer(), node.VfxSpawnPosition);
+    }
+
+    /// <summary>
+    /// 在多个目标上错峰播放同一特效：第 i 个目标延后 i·StaggerSeconds。
+    /// 全体命中时特效依次出现而不是同帧叠加；调用方保持同步，延时只影响演出时机。
+    /// </summary>
+    public static void PlayOnCreatures(IReadOnlyList<Creature> targets, string spec)
+    {
+        if (targets == null || targets.Count == 0)
+        {
+            return;
+        }
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var target = targets[i];
+            if (i == 0)
+            {
+                PlayOnCreature(target, spec);
+            }
+            else
+            {
+                After(Math.Min(i, MaxStaggerSteps) * StaggerSeconds, () => PlayOnCreature(target, spec));
+            }
+        }
+    }
+
+    /// <summary>同一 (特效, 目标) 在去重窗口内只放行一次。</summary>
+    private static bool AllowPlay(string path, Creature target)
+    {
+        var key = path + "@" + RuntimeHelpers.GetHashCode(target);
+        var now = Environment.TickCount64;
+        if (LastPlayed.TryGetValue(key, out var last) && now - last < DuplicateWindowMs)
+        {
+            return false;
+        }
+        if (LastPlayed.Count >= MaxTrackedKeys)
+        {
+            LastPlayed.Clear();
+        }
+        LastPlayed[key] = now;
+        return true;
+    }
+
+    /// <summary>
+    /// 延时后执行（投递后不管）。await 捕获 Godot 主线程同步上下文，回到主线程再播；
+    /// 任何异常只记日志，不影响出牌流程。
+    /// </summary>
+    private static async void After(float seconds, Action action)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            action();
+        }
+        catch (Exception e)
+        {
+            SfLog.Warn("vfx stagger failed: " + e.Message);
+        }
     }
 
     /// <summary>在阵营中心播放（side = Enemy/Player）。</summary>

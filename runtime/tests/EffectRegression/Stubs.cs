@@ -253,6 +253,11 @@ namespace SpireForge.Runtime
         }
         public static void PlayFullScreen(string spec, Creature? source) => throw new NotSupportedException();
         public static void PlayOnSide(CombatSide side, string spec, ICombatState combat) => throw new NotSupportedException();
+        // 真实实现错峰播放；替身只需要保留「每个目标都播一次」的记录语义
+        public static void PlayOnCreatures(IReadOnlyList<Creature> targets, string spec)
+        {
+            foreach (var target in targets ?? []) PlayOnCreature(target, spec);
+        }
     }
     public static class SfRulesGame
     {

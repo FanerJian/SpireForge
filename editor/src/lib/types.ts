@@ -1,6 +1,6 @@
 // 卡包数据 schema（与 src-tauri/src/model.rs 保持镜像；字段改动需双侧同步）。
 // 领域逻辑分属各自模块：Entry 派生 → entry.ts，效果常量/默认值 → effects.ts，
-// 描述合成 → description.ts，新建模板 → templates.ts。
+// 描述合成 → description.ts。
 
 export type CardType = 'Attack' | 'Skill' | 'Power' | 'Status' | 'Curse' | 'Quest';
 export type CardRarity =
@@ -106,6 +106,51 @@ export interface UpgradeDef {
   keywords: string[];
 }
 
+/** 卡图动态模式 */
+export type CardMotionMode = 'still' | 'frames' | 'breathe' | 'drift' | 'ripple';
+
+/** 卡图动态：序列帧（frames）或程序化微动（breathe/drift/ripple） */
+export interface CardMotionDef {
+  mode: CardMotionMode;
+  /** 序列帧图集：项目相对路径（打包时改写为 PCK 内 images/cards/<文件名>） */
+  sheet?: string;
+  columns?: number;
+  rows?: number;
+  frames?: number;
+  fps?: number;
+  loop?: boolean;
+  /** 程序动画速度倍率（1 = 内置节奏） */
+  speed?: number;
+  /** 程序动画幅度（0–0.12，比例值） */
+  amplitude?: number;
+}
+
+/** 闪光效果种类 */
+export type CardShineKind = 'sweep' | 'border' | 'holo' | 'sparkle';
+
+/** 单个闪光效果；通用字段 color/intensity/speed，其余按 kind 取用 */
+export interface CardShineDef {
+  kind: CardShineKind;
+  /** #rrggbb；缺省用该效果内置默认色 */
+  color?: string;
+  /** 0–1 */
+  intensity: number;
+  /** 速度倍率 */
+  speed?: number;
+  /** 光带/边缘宽度（0–1） */
+  width?: number;
+  /** 扫光角度（度） */
+  angle?: number;
+  /** 全息色带密度（0.1–3） */
+  scale?: number;
+}
+
+/** 卡面动效总配置：缺省 = 静态卡图，与原版一致 */
+export interface CardVisualDef {
+  motion?: CardMotionDef;
+  shine?: CardShineDef[];
+}
+
 export interface CardDef {
   format_version: number;
   id: string;
@@ -122,6 +167,8 @@ export interface CardDef {
   multiplayer: MultiplayerConstraint;
   max_upgrade_level: number;
   portrait: string;
+  /** 卡面动效：动态卡图 + 闪光（缺省 = 纯静态卡图） */
+  visual?: CardVisualDef | null;
   name: LocText;
   description: LocText;
   flavor: LocText;

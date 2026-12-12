@@ -1,0 +1,22 @@
+{
+  "$comment": "发布包组装清单（tools/package-release.mjs 读取）。assemble 逐项复制，to 省略时沿用源文件名；templates 走 {{占位符}} 渲染；任何新增发布文件改这里，不要改脚本逻辑。",
+  "gameVersion": "0.113.1",
+  "packagePrefix": "SpireForge",
+  "packageSuffix": "win64",
+  "checksumsFile": "CHECKSUMS.sha256",
+  "assemble": [
+    { "from": "LICENSE" },
+    { "from": "editor/src/vendor/loomkit/LICENSE.lit", "to": "LICENSE.lit" },
+    { "from": "editor/src/vendor/loomkit/assets/lucide-LICENSE.txt", "to": "LICENSE.lucide" },
+    { "from": "THIRD-PARTY-NOTICES.md" },
+    { "from": "editor/src-tauri/target/release/editor.exe" },
+    { "from": "runtime/dist/SpireForgeRuntime.dll", "to": "SpireForgeRuntime/SpireForgeRuntime.dll" },
+    { "from": "runtime/dist/SpireForgeRuntime.json", "to": "SpireForgeRuntime/SpireForgeRuntime.json" }
+  ],
+  "templates": [
+    { "from": "tools/release/使用说明.txt", "crlf": true },
+    { "from": "tools/release/联机与游戏工具说明.md" },
+    { "from": "tools/release/规则编辑使用指南.txt", "crlf": true }
+  ],
+  "excludeFromChecksums": ["*.locked"]
+}

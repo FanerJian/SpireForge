@@ -441,6 +441,22 @@ pub fn rename_card(root: &str, old_id: &str, new_id: &str) -> Result<(), String>
     }
 
     card.id = new_id.to_string();
+    // 卡面动效图集同步改名（assets/cards/<id>_frame.<ext>）：不跟随改名会让动效静默失效
+    if let Some(motion) = card.visual.as_mut().and_then(|visual| visual.motion.as_mut()) {
+        let sheet_prefix = format!("assets/cards/{old_id}_frame.");
+        if motion.sheet.starts_with(&sheet_prefix) {
+            let ext = motion.sheet.trim_start_matches(&sheet_prefix).to_string();
+            if !ext.contains('/') && !ext.contains('\\') {
+                let new_rel = format!("assets/cards/{new_id}_frame.{ext}");
+                let from = PathBuf::from(root).join(&motion.sheet);
+                let to = PathBuf::from(root).join(&new_rel);
+                if from.exists() && !to.exists() {
+                    fs::copy(&from, &to).map_err(|e| format!("动效图集改名失败: {e}"))?;
+                    motion.sheet = new_rel;
+                }
+            }
+        }
+    }
     write_card(root, &card)?;
     if let Some(pos) = meta.cards.iter().position(|c| c == old_id) {
         meta.cards[pos] = new_id.to_string();

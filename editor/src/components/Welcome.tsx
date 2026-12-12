@@ -18,14 +18,13 @@ export default function Welcome() {
   const [name, setName] = useState('我的卡包');
   const [author, setAuthor] = useState('');
   const [busy, setBusy] = useState(false);
-  const [demoBusy, setDemoBusy] = useState(false);
   const [error, setError] = useState('');
   const [recoveryPath, setRecoveryPath] = useState<string | null>(null);
   const [projectsRoot, setProjectsRoot] = useState('');
   const [gameDirHint, setGameDirHint] = useState(settings.game_dir ? '' : t('w.gameMissing'));
   const [rtNote, setRtNote] = useState('');
   const packIdOk = PACK_ID_RE.test(packId.trim()) && !/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(packId.trim());
-  const working = busy || demoBusy;
+  const working = busy;
 
   /** 游戏目录就绪后自动安装内置 Runtime 前置 mod（幂等；结果以小字提示） */
   const ensureRt = async () => {
@@ -130,20 +129,6 @@ export default function Welcome() {
     }
   };
 
-  /** 创建内置示例卡包并直接打开（新人推荐路径）；目录同样自动分配 */
-  const doDemo = async () => {
-    setDemoBusy(true);
-    setError('');
-    try {
-      const dir = await api.createDemoProject();
-      await openProject(dir);
-    } catch (e) {
-      setError(t('w.demoFailed', { e: String(e) }));
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
   return (
     <div className="h-full overflow-y-auto bg-[var(--lk-color-bg)] px-6 py-8">
       <div className="mx-auto grid w-full max-w-[1100px] items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -186,20 +171,13 @@ export default function Welcome() {
         </Disclosure>
 
         {mode === 'none' ? (
-          <div className="space-y-3">
+          <div key="welcome-menu" className="sf-tab-switch space-y-3">
             <button
               onClick={() => setMode('create')}
               disabled={working}
               className="w-full rounded-lg bg-amber-500/90 py-3 text-sm font-bold text-black transition hover:bg-amber-400"
             >
               {t('w.newProject')}
-            </button>
-            <button
-              onClick={doDemo}
-              disabled={working}
-              className="w-full rounded-lg border border-emerald-400/30 bg-emerald-500/10 py-3 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-40"
-            >
-              {t('w.demo')}
             </button>
             <button
               onClick={() => void doOpen()}
@@ -210,7 +188,7 @@ export default function Welcome() {
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div key="welcome-create" className="sf-tab-switch space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-slate-400">{t('w.packId')}</span>
               <input value={packId} onChange={(e) => setPackId(e.target.value)}

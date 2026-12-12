@@ -135,7 +135,7 @@ export default function PortraitCropper({ srcUrl, aspect, onConfirm, onCancel }:
   const outH = sel ? Math.round(sel.h) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
+    <div data-editor-modal className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className="flex max-h-full w-[min(860px,92vw)] flex-col rounded-xl border border-white/15 bg-[var(--lk-color-surface)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">

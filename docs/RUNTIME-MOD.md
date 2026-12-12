@@ -32,7 +32,7 @@ Godot 源生成器缺失 → 引擎回调（`ResourceFormatLoader._Load` 等 GDV
 | — | `RuntimeEntry.cs` | 入口（`[ModInitializer]`）：Harmony 挂钩、注册时序、自检 |
 | `Api/` | `SfEffects.cs` | 对外扩展 API（`SpireForge.Api`）：自定义效果注册表、卡包查询、日志 |
 | `Api/` | `SfEvents.cs` | 对外扩展 API：生命周期事件总线（BeforeEffect/AfterEffect/CardGranted，订阅者异常隔离） |
-| `Api/` | `SfGrant.cs` | 「添加至卡组」文件桥：sf_grant.json 排队、Runtime 每帧轮询即时消费（战斗外入组 / 战斗中额外塞手牌；启动时清上个会话的遗留清单，登记不跨会话） |
+| `Bridge/` | `SfGrant.cs` | 「添加至卡组」文件桥：sf_grant.json 排队、Runtime 每帧轮询即时消费（战斗外入组 / 战斗中额外塞手牌；启动时清上个会话的遗留清单，登记不跨会话）。命名空间仍为 `SpireForge.Runtime` |
 | `Api/` | `SfEffectDescriptor.cs` | 效果描述元数据契约（可选 UI/校验信息）；`Register(string, handler)` 用法保持兼容 |
 | `Core/` | `SfCardDef.cs` | 卡牌定义（JSON 反序列化 + 游戏枚举解析） |
 | `Core/` | `SfContentRegistry.cs` | 已注册模型登记（只记录规范模型，不为发现内容而构造第三方类型） |
@@ -42,7 +42,9 @@ Godot 源生成器缺失 → 引擎回调（`ResourceFormatLoader._Load` 等 GDV
 | `Loading/` | `SfPngLoader.cs` | 原始 PNG/JPEG/WebP 的 ResourceFormatLoader（命名空间隔离） |
 | `Loading/` | `SfPoolRegistry.cs` | 已加载 mod 信息与第三方卡池解析（`mod:sts2:<类型>` 动态路径） |
 | `Effects/` | `SfCardBase.cs` | 解释器基类：`CanonicalVars`（数值变量）/`OnPlay`（效果分派）/生命周期钩子/`OnUpgrade`/`PortraitPath` |
-| `Effects/` | `SfEffectEngine.cs` | 静态效果解释器：SfCardBase 与原版卡覆盖（Harmony 前缀）共用同一执行逻辑 |
+| `Effects/` | `SfEffectEngine.cs` | 静态效果解释器入口与种类分发：SfCardBase 与原版卡覆盖（Harmony 前缀）共用同一执行逻辑；按族的实现在同目录 partial（见下） |
+| `Effects/` | `SfEffectEngine.{Targets,Combat,Resources,Summon,Special}.cs` | 效果族实现：目标解析层 / 战斗交互（伤害·格挡·失去生命·施加状态）/ 资源（抽弃耗能量·治疗·金币·生命上限）/ 召唤与充能球 / 派生与演出（延迟·特效·自定义） |
+| `Effects/` | `SfEffectResolvers.cs` | 变量命名（`SfVarNaming`）与名字→模型解析（`SfMonsterResolver`/`SfOrbResolver`/`SfPowerResolver`） |
 | `Effects/` | `SfAttacks.cs` | 伤害编排：打出走 DamageCmd.Attack（打击特效/音效/多段/攻击者特效），钩子默认 Tingsha 直结；构建失败回落逐段直结，执行错误由效果入口隔离 |
 | `Effects/` | `SfBuiltinEffects.cs` | 内置可组合自定义效果：sf_repeat/sf_random/sf_cond（无需写 mod 的"自定义特效"，Docs 表供目录导出） |
 | `Effects/` | `SfKaka.cs` | 战斗中生成敌人 + 实例级改名（ConditionalWeakTable 标记 + Title getter 后缀 + loc 词条注入） |
@@ -57,6 +59,8 @@ Godot 源生成器缺失 → 引擎回调（`ResourceFormatLoader._Load` 等 GDV
 | `Rules/` | `SfRulesStateSync.cs` | 战斗快照中的规则状态摘要（计数器、自定义状态、延迟效果） |
 | `Rules/` | `SfRulePower.cs` | 规则状态实例的承载力量 |
 | `Vfx/` | `SfVfx.cs` | 视觉特效解析/目录/播放：友好名 + vfx内路径 + res:// mod 场景；内置目录 = VfxCmd consts + *Vfx 节点反射 |
+| `Vfx/` | `SfCardVisualInjector.cs` | 卡面动效注入：NCard 视觉刷新后置，在 `_portrait` 上叠加动态卡图层与闪光层；按 `entry + 尺寸 + 配置` 幂等，缺配置不建节点 |
+| `Vfx/` | `SfCardVisualShaders.cs` | 卡面动效着色器源码：图集帧采样 + 程序化微动（motion）；扫光/边框/全息/星点（shine，加色混合） |
 | `Bridge/` | `SfGameBridge.cs` | 游戏主线程认领编辑器请求，沿 ConsoleCmdGameAction 进入原版同步行动队列 |
 | `Bridge/` | `SfBridgeConsoleCmd.cs` | 内部同步传输命令（由游戏 mod 命令扫描器发现） |
 | `Bridge/` | `SfGrantConsoleCmd.cs` | 控制台命令 `sf_grant`（列出/永久拿卡，普通 Mod 会话可用，支持同步行动） |
@@ -99,6 +103,10 @@ ContentSorter 用 `type.Assembly` 查 `AssemblyInfo.ModMap`，因此必须额外
 ### 5. 效果解释执行
 解释器在静态类 `SfEffectEngine`（2026-10 自 SfCardBase 抽出）：新建卡（SfCardBase.OnPlay）
 与**原版卡覆盖**（SfVanillaOverride 的 Harmony 前缀）共用同一套执行逻辑。
+该类是 partial：`SfEffectEngine.cs` 只保留入口、`RunCoreAsync`（X 费展开、逐条 try/catch）
+与 `RunOne` 的种类分发；各族实现在 `SfEffectEngine.<族>.cs`，处理函数签名统一为
+`(card, e, ctx, play, trigger, varName, fixedContext)`。新增种类：在所属族的文件里加一个
+方法论、再到 `RunOne` 挂一行，不需要改动其它族。
 `SfCardBase.OnPlay` 按 `SfCardDef.Effects` 顺序 `await` 对应 Cmd API。
 数值走 `CanonicalVars`（DamageVar/BlockVar/CardsVar/EnergyVar），升级走
 `DynamicVars.X.UpgradeValueBy`，与描述占位符 `{Damage}` 自动联动。
@@ -134,6 +142,44 @@ Runtime 直接 `new Harmony("com.spireforge.runtime.vanilla")` 打补丁。依�
 `_Load` 读字节 → 魔数嗅探（PNG `89 50 4E 47` / JPEG `FF D8 FF` / WebP `RIFF..WEBP`）→
 `Image.LoadXxxFromBuffer` → `ImageTexture`。
 **切勿**放宽命名空间过滤（会拦截游戏 `res://images/` 图集，实测会损坏 UI）。
+
+### 8. 卡面动效（SfCardVisualInjector）
+挂 `NCard` 的 `UpdateVisuals` / `_Ready` / `OnReturnedFromPool` 后置，覆盖
+「首次创建 / 状态刷新 / 对象池再用」三条路径。私有节点 `_portrait` 反射取得后，
+在它内部叠加两个 `TextureRect`：
+
+- `__SfCardMotion`：图集帧 + 程序化微动。帧采样用 UV 偏移完成（`uv = (cell + inner) / grid`），
+  只加载一张图集纹理；`uv_scale/uv_offset` 由 C# 按控件与单帧比例算好，等价 `object-fit: cover`。
+- `__SfCardShine`：`render_mode blend_add` 的四通道叠加层，通道强度为 0 时不改变画面；
+  无纹理的 `TextureRect` 不会被绘制（shader 不会执行），因此挂一张共享 1×1 白纹理做 UV 载体。
+
+关键约束（实测）：
+
+1. **先 `RemoveChild` 再 `QueueFree`**：`QueueFree` 到帧末才生效，同帧重建同名节点会被
+   Godot 自动改名，下一轮查找失败后无限重建（卡牌对象池高频复用时必现）。
+2. 缓存键含 `entry + PortraitPath + 控件尺寸 + 配置指纹`：值不变时不做任何节点操作，
+   避免 `UpdateVisuals` 高频调用时的反复销毁重建。
+3. 图集路径走 `res://<PackLoader.PackOf[entry]>/<sheet>`；覆盖卡用 `SfVanillaOverride.TryPackOfEntry`。
+   图集缺失时回落静态立绘并记一次警告，不阻断卡牌显示。
+4. 动画全部由 shader 按 `TIME` 推进，C# 侧无逐帧回调；无动效的卡不建节点、不建材质。
+5. 反射依赖已纳入 `tools/game-compatibility`：`NCard._portrait` 字段与三个方法签名共 4 项检查。
+6. 着色器常量与编辑器预览共用同一组数：`editor/src/lib/cardVisualTiming.ts` 导出同名同值的
+   `SF_*` 常量并换算成 CSS 变量，由 `editor/scripts/check-card-visual-motion.cjs` 逐项核对。
+   改任何一侧都必须同步另一侧，否则 `node tools/verify.mjs` 失败。
+7. 观感约束（实测调整）：所有出现/消失都带淡入淡出，没有硬切；微动先收缩采样窗口再位移
+   （`uv = (uv - 0.5) * (1 - 2·幅度) + 0.5 + 位移`），呼吸只放大不缩小，边缘不会露底；
+   全息向白色混合降饱和，星点按格子各自计时错峰，不整片同步闪。
+
+### 9. 特效播放的节制（SfVfx）
+
+`SfVfx` 只做解析与投递，不改任何结算，但加了两条纯演出约束：
+
+1. **去重**：同一 `(特效, 目标)` 在 50ms 内只放行一次，避免多条效果同帧叠出一片白光。
+2. **错峰**：`PlayOnCreatures` 让第 i 个目标延后 `i × 70ms`（最多 6 步），全体命中时特效依次出现。
+   延时是「投递后不管」（`Task.Delay` + 主线程同步上下文），调用方保持同步，不阻塞也不延长结算。
+
+同一效果内相同音效只播一次（`SfEffectEngine.Special.RunVfx`）：多来源/多目标同帧叠播会相位相加，
+听感上又响又糊。
 
 ## 三·五、扩展接口（其他 mod 如何接入）
 

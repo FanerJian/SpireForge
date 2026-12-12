@@ -11,7 +11,7 @@ import {
 import { buildMonsterCombo, buildPowerCombo, buildHitVfxCombo, buildSfxCombo, buildSpawnCombo, buildVfxCombo, modMonsters, modPowers, useRuntimeCatalog, useVanillaCatalog } from './catalogs';
 import { useGenDescription } from './useDescription';
 import { effectVarName } from '../../lib/description';
-import { CustomEffectBody, DelayedEffectBody, StandardEffectBody, effectMetaOf } from './effectEditors';
+import { CustomEffectBody, DelayedEffectBody, StandardEffectBody, effectMetaOf } from './effects';
 import { rulesEffect } from '../../lib/rules';
 import { editorIdentity, retainEditorIdentity } from '../../lib/editorIdentity';
 
