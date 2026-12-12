@@ -4,10 +4,15 @@
  *  输入：tools/sts2-decompiled/MegaCrit.Sts2.Core.Models.Powers/*.cs（全部具体 PowerModel 子类）
  *        tools/spire-codex/data/zhs/powers.json + data/eng/powers.json（官方名/描述/分类）
  *        tools/spire-codex/backend/static/images/powers/*.png（图标 → 复制到 editor/public/catalog/powers/）
- *  输出：editor/src/lib/powers.ts（POWERS / POWER_ZH / POWER_DEBUFFS，拼音排序） */
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+ *  输出：editor/src/data/powers.json（entries / zh / debuffs，拼音排序）
+ *        读取侧见 editor/src/lib/powers.ts（薄包装，勿改 JSON 内的数据） */
+import { readFileSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeCatalogJson } from './lib/catalog-json.mjs';
+
+/** 反编译源码对应的游戏版本；游戏升级后重跑生成器时同步更新。 */
+const DECOMPILED_VERSION = 'v0.111.0';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const powersDir = join(root, 'tools', 'sts2-decompiled', 'MegaCrit.Sts2.Core.Models.Powers');
@@ -15,7 +20,7 @@ const zhsPath = join(root, 'tools', 'spire-codex', 'data', 'zhs', 'powers.json')
 const engPath = join(root, 'tools', 'spire-codex', 'data', 'eng', 'powers.json');
 const iconDir = join(root, 'tools', 'spire-codex', 'backend', 'static', 'images', 'powers');
 const outPublic = join(root, 'editor', 'public', 'catalog', 'powers');
-const outPath = join(root, 'editor', 'src', 'lib', 'powers.ts');
+const outPath = join(root, 'editor', 'src', 'data', 'powers.json');
 
 // 1) 具体力量类（跳过 abstract）
 const classes = [];
@@ -85,36 +90,11 @@ entries.sort((a, b) => coll.compare(a.zh, b.zh) || a.name.localeCompare(b.name))
 const powerZh = Object.fromEntries(entries.map((e) => [e.name, e.zh]));
 const debuffs = entries.filter((e) => e.debuff).map((e) => e.name);
 
-const ts = `/** 游戏力量目录（${entries.length} 项）——由 tools/extract-power-catalog.mjs 生成，勿手改。
- *  数据源：反编译 v0.111.0 全部具体 PowerModel 子类 + spire-codex zhs/eng 官方数据与图标。
- *  name = SfPowerResolver 可解析名（类名去 Power 后缀）；icon 为 /catalog/powers/ 下的文件名（可空）。 */
-export interface PowerEntry {
-  /** SfPowerResolver 解析名（如 Vulnerable） */
-  name: string;
-  /** 官方英文名 */
-  en: string;
-  /** 官方中文名（如 易伤） */
-  zh: string;
-  /** 官方中文描述 */
-  desc: string;
-  /** 官方英文描述 */
-  desc_en: string;
-  /** 是否减益（默认施加给敌人） */
-  debuff: boolean;
-  /** 图标文件名（/catalog/powers/<icon>；空 = 无图标） */
-  icon: string;
-}
-
-export const POWERS: PowerEntry[] = ${JSON.stringify(entries, null, 2)};
-
-/** 解析名 → 官方中文名 */
-export const POWER_ZH: Record<string, string> = ${JSON.stringify(powerZh, null, 2)};
-
-/** 全部减益类力量（预填原版效果时默认施加给敌人） */
-export const POWER_DEBUFFS: string[] = ${JSON.stringify(debuffs, null, 2)};
-`;
-
-writeFileSync(outPath, ts);
+writeCatalogJson(outPath, {
+  generator: 'tools/extract-power-catalog.mjs',
+  source: { decompiled: DECOMPILED_VERSION, codex: 'spire-codex' },
+  data: { entries, zh: powerZh, debuffs },
+});
 console.log(`powers: ${entries.length} entries (${debuffs.length} debuffs, ${iconsCopied} icons) -> ${outPath}`);
 if (missed.length) {
   console.log(`no zhs match (${missed.length}):`);

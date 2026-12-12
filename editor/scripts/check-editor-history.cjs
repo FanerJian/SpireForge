@@ -1,20 +1,12 @@
 // Controlled disk boundary; tests the real Zustand store, cache, and publication snapshot code.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
+const { createLoader } = require('./lib/ts-loader.cjs');
 const { create } = require('zustand');
 const clone = (v) => structuredClone(v);
 const card = (id, cost = 1) => ({ id, cost, name: { zhs: id, eng: id }, portrait: `assets/cards/${id}.png`, portrait_original: `assets/cards/${id}_original.png` });
-function load(file, modules = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src/lib', file), 'utf8');
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)((name) => {
-    assert.ok(modules[name], `Unexpected dependency: ${name}`); return modules[name];
-  }, module, module.exports);
-  return module.exports;
-}
+// 不加缓存：每个用例都要拿到全新的模块级状态（store 的自动保存定时器、任务句柄）。
+const load = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true, cache: false });
 function session(cards = [card('a'), card('b')], overrides = {}) {
   const disk = new Map(cards.map((c) => [c.id, clone(c)]));
   const meta = { cards: cards.map((c) => c.id), pack_id: 'TestPack', last_version: '1' };

@@ -1,20 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
+const { createLoader } = require('./lib/ts-loader.cjs');
 const root = path.resolve(__dirname, '../..');
-const cache = new Map();
-function load(file) {
-  const full = path.resolve(__dirname, '../src', file);
-  if (cache.has(full)) return cache.get(full);
-  const module = { exports: {} };
-  const compiled = ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('require', 'module', 'exports', compiled)(name => {
-    assert.ok(name.startsWith('.'), `Unexpected dependency ${name}`);
-    return load(path.relative(path.resolve(__dirname, '../src'), path.resolve(path.dirname(full), `${name}.ts`)));
-  }, module, module.exports);
-  cache.set(full, module.exports); return module.exports;
-}
+/** 规则与描述是纯逻辑链，依赖按相对路径递归解析。 */
+const load = createLoader({ root: path.join(__dirname, '../src') });
 const rules = load('lib/rules.ts');
 const { composeCardDescription } = load('lib/description.ts');
 const { newCard } = load('lib/types.ts');

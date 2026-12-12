@@ -1,17 +1,9 @@
 // Exercise production catalog builders with a new base-game snapshot and colliding Mod names.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
-function load(relative, dependencies = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', relative), 'utf8');
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', js)(key => {
-    assert.ok(key in dependencies, `Unexpected dependency ${key}`); return dependencies[key];
-  }, module, module.exports);
-  return module.exports;
-}
+const { createLoader } = require('./lib/ts-loader.cjs');
+/** 目录构建器只能触达显式声明的依赖，未声明的视为越界。 */
+const load = createLoader({ root: path.join(__dirname, '../src'), strictStubs: true });
 const powers = load('lib/powers.ts');
 const monsters = load('lib/monsters.ts');
 const catalog = load('components/pp/catalogs.ts', {

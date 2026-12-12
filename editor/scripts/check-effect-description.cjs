@@ -2,23 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
-const cache = new Map();
-function load(file, overrides = {}) {
-  const absolute = path.resolve(__dirname, '../src', file);
-  if (!Object.keys(overrides).length && cache.has(absolute)) return cache.get(absolute);
-  const module = { exports: {} };
-  const source = ts.transpileModule(fs.readFileSync(absolute, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function('require', 'module', 'exports', source)((name) => {
-    if (overrides[name]) return overrides[name];
-    assert.ok(name.startsWith('.'), `Unexpected dependency: ${name}`);
-    return load(path.relative(path.resolve(__dirname, '../src'), path.resolve(path.dirname(absolute), name + '.ts')));
-  }, module, module.exports);
-  cache.set(absolute, module.exports);
-  return module.exports;
-}
+const { createLoader } = require('./lib/ts-loader.cjs');
+/** 描述引擎是纯逻辑链，依赖按相对路径递归解析即可。 */
+const load = createLoader({ root: path.join(__dirname, '../src') });
 const { newCard } = load('lib/types.ts');
 const { composeDescription, composeHookDescription, composeCardDescription, composeDelayedBuffText, effectVarName, previewEffectVars } = load('lib/description.ts');
 const checks = [];

@@ -1,20 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
+const { createLoader } = require('./lib/ts-loader.cjs');
 
-function load(file, dependencies = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src/lib', file), 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => {
-    assert.ok(dependencies[name], `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, module, module.exports);
-  return module.exports;
-}
+/** 导入转换只允许声明的依赖，磁盘与网络边界由调用方替身控制。 */
+const load = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true });
 
 const types = load('types.ts');
 const { cardFromRuntime } = load('modContent.ts', { './types': types });
