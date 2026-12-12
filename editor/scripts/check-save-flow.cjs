@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const { create } = require('zustand');
+const { createLoader } = require('./lib/ts-loader.cjs');
+
+// 撤销历史是纯函数模块，直接跑真实实现（store.ts 依赖它记录保存前的快照）。
+const history = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true })('store/history');
 
 const source = fs.readFileSync(path.join(__dirname, '../src/lib/store.ts'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -14,7 +18,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 function store(api, cards = [card('a')]) {
   const module = { exports: {} };
   const modules = {
-    zustand: { create }, './tauri': { api }, './i18n': { tr: () => 'SAVE_FAILED' },
+    zustand: { create }, './store/history': history, './tauri': { api }, './i18n': { tr: () => 'SAVE_FAILED' },
     './templates': {}, './types': { newCard: card },
   };
   new Function('require', 'module', 'exports', compiled)((name) => {

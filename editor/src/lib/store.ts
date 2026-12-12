@@ -3,20 +3,16 @@ import { api, type PropertyTab, type ValidationIssue } from './tauri';
 import { tr } from './i18n';
 import { makeCardFromTemplate } from './templates';
 import { newCard, type CardDef, type EditorSettings, type ProjectMeta } from './types';
+import {
+  pushEntry, recordEdit, recordPresence, remapCardId, snapshotCard,
+  type UndoEntry,
+} from './store/history';
+
+export type { HistorySnapshot, UndoEntry } from './store/history';
 
 // 自动保存去抖：停止编辑 800ms 后落盘；切卡/关窗/发布另有兜底
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let saveTask: Promise<void> | null = null;
-
-/** 撤销栈条目：修改前的整卡快照。同一张卡 800ms 内的连续编辑合并为一步。 */
-interface HistorySnapshot {
-  cardId: string;
-  before: CardDef;
-  at: number;
-}
-type UndoEntry = HistorySnapshot & ({ kind: 'edit' } | { kind: 'presence'; present: boolean; index: number });
-
-const UNDO_LIMIT = 100;
 
 interface EditorStore {
   projectRoot: string | null;
@@ -128,23 +124,19 @@ export const useStore = create<EditorStore>((set, get) => ({
     if (get().historyBusy) return;
     // 标识只能通过后端改名事务修改。
     const { id: _id, ...safePatch } = patch;
-    const { cards, selectedId, dirtyIds, undoStack } = get();
+    const { cards, selectedId, dirtyIds, undoStack, redoStack } = get();
     if (!selectedId) return;
     const cur = cards.find((c) => c.id === selectedId);
     if (!cur) return;
-    // 撤销快照：同一张卡 800ms 内的连续编辑合并为一步（滑动窗口）
-    const now = Date.now();
-    const top = undoStack[undoStack.length - 1];
-    const merged = undoStack.slice(0, -1);
-    const nextStack =
-      top && top.kind === 'edit' && top.cardId === selectedId && get().redoStack.length === 0 && now - top.at < 800
-        ? [...merged, { ...top, at: now }]
-        : [...undoStack, { kind: 'edit' as const, cardId: selectedId, before: JSON.parse(JSON.stringify(cur)) as CardDef, at: now }];
+    // 撤销快照：同一张卡 800ms 内的连续编辑合并为一步（规则见 store/history.ts）
+    const nextStack = recordEdit(undoStack, {
+      cardId: selectedId, before: cur, now: Date.now(), redoDepth: redoStack.length,
+    });
     set({
       cards: cards.map((c) => (c.id === selectedId ? { ...c, ...safePatch } : c)),
       portraitRevision: Object.prototype.hasOwnProperty.call(safePatch, 'portrait') ? get().portraitRevision + 1 : get().portraitRevision,
       dirtyIds: dirtyIds.includes(selectedId) ? dirtyIds : [...dirtyIds, selectedId],
-      undoStack: nextStack.slice(-UNDO_LIMIT),
+      undoStack: nextStack,
       redoStack: [], // 有新修改后重做分支作废
     });
     if (saveTimer) clearTimeout(saveTimer);
@@ -232,9 +224,9 @@ export const useStore = create<EditorStore>((set, get) => ({
       id = `${sourceId}_copy_${n}`;
       n += 1;
     }
-    // CardDef 是纯 JSON 数据，深拷贝用 JSON 往返最稳妥
+    // CardDef 是纯 JSON 数据，深拷贝走统一快照入口
     const card: CardDef = {
-      ...JSON.parse(JSON.stringify(src)) as CardDef,
+      ...snapshotCard(src),
       id,
       name: { zhs: (src.name.zhs || src.id) + ' 副本', eng: (src.name.eng || src.id) + ' Copy' },
     };
@@ -252,13 +244,12 @@ export const useStore = create<EditorStore>((set, get) => ({
       const { meta, cards, undoStack } = get();
       const index = cards.findIndex((c) => c.id === id);
       if (!meta || index < 0) return;
-      const before = JSON.parse(JSON.stringify(cards[index])) as CardDef;
       await api.deleteCard(id); // 后端已更新索引，前端不再重复写入。
       set({
         meta: { ...meta, cards: meta.cards.filter((c) => c !== id) },
         cards: cards.filter((c) => c.id !== id),
         selectedId: get().selectedId === id ? null : get().selectedId,
-        undoStack: [...undoStack, { kind: 'presence' as const, cardId: id, before, index, present: true, at: 0 }].slice(-UNDO_LIMIT),
+        undoStack: recordPresence(undoStack, { cardId: id, before: cards[index], index, present: true }),
         redoStack: [], fieldFocus: null,
       });
     } finally { set({ historyBusy: false }); }
@@ -274,19 +265,12 @@ export const useStore = create<EditorStore>((set, get) => ({
       const previous = cards.find((c) => c.id === oldId);
       if (!meta || !previous) return;
       const renamed = await api.renameCard(oldId, newId);
-      const remap = (stack: UndoEntry[]): UndoEntry[] => stack.map((u) => u.cardId === oldId ? {
-        ...u, cardId: newId, at: 0,
-        before: {
-          ...u.before, id: newId,
-          portrait: u.before.portrait === previous.portrait ? renamed.portrait : u.before.portrait,
-          portrait_original: u.before.portrait_original === previous.portrait_original ? renamed.portrait_original : u.before.portrait_original,
-        },
-      } : u);
       set({
         meta: { ...meta, cards: meta.cards.map((c) => c === oldId ? newId : c) },
         cards: cards.map((c) => c.id === oldId ? renamed : c),
         selectedId: get().selectedId === oldId ? newId : get().selectedId,
-        undoStack: remap(undoStack), redoStack: remap(redoStack),
+        undoStack: remapCardId(undoStack, { oldId, newId, previous, renamed }),
+        redoStack: remapCardId(redoStack, { oldId, newId, previous, renamed }),
         portraitRevision: get().portraitRevision + 1, fieldFocus: null,
       });
     } finally { set({ historyBusy: false }); }
@@ -361,9 +345,9 @@ export function saveCardPortrait(projectRoot: string, cardId: string, png: Uint8
       useStore.setState(current => ({
         cards: current.cards.map(item => item.id === cardId ? card : item),
         dirtyIds: current.dirtyIds.filter(id => id !== cardId),
-        undoStack: [...current.undoStack, {
-          kind: 'edit' as const, cardId, before: JSON.parse(JSON.stringify(previous)) as CardDef, at: 0,
-        }].slice(-UNDO_LIMIT),
+        undoStack: pushEntry(current.undoStack, {
+          kind: 'edit', cardId, before: snapshotCard(previous), at: 0,
+        }),
         redoStack: [],
       }));
     } finally {
@@ -429,7 +413,7 @@ async function applyHistory(direction: 'undo' | 'redo'): Promise<void> {
     if (top.kind === 'edit') {
       const current = state.cards.find((c) => c.id === top.cardId);
       if (!current) throw new Error(tr('st.historyCardMissing'));
-      inverse = { ...top, before: JSON.parse(JSON.stringify(current)) as CardDef, at: 0 };
+      inverse = { ...top, before: snapshotCard(current), at: 0 };
       useStore.setState({ cards: state.cards.map((c) => c.id === top.cardId ? { ...top.before, id: top.cardId } : c),
         selectedId: top.cardId, dirtyIds: [...new Set([...state.dirtyIds, top.cardId])], portraitRevision: state.portraitRevision + 1 });
     } else {
@@ -448,8 +432,8 @@ async function applyHistory(direction: 'undo' | 'redo'): Promise<void> {
       inverse = { ...top, present: !top.present, at: 0 };
     }
     useStore.setState(direction === 'undo'
-      ? { undoStack: source.slice(0, -1), redoStack: [...target, inverse].slice(-UNDO_LIMIT), fieldFocus: null }
-      : { redoStack: source.slice(0, -1), undoStack: [...target, inverse].slice(-UNDO_LIMIT), fieldFocus: null });
+      ? { undoStack: source.slice(0, -1), redoStack: pushEntry(target, inverse), fieldFocus: null }
+      : { redoStack: source.slice(0, -1), undoStack: pushEntry(target, inverse), fieldFocus: null });
     await useStore.getState().persistAll();
   } catch (e) { useStore.getState().showToast(tr('st.historyFailed', { e: String(e) })); }
   finally { useStore.setState({ historyBusy: false }); }

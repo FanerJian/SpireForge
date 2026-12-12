@@ -25,7 +25,7 @@ function session(cards = [card('a'), card('b')], overrides = {}) {
     },
     ...overrides,
   };
-  const { useStore, saveCardPortrait } = load('store.ts', { zustand: { create }, './tauri': { api }, './i18n': { tr: (key, vars) => key + JSON.stringify(vars ?? {}) }, './templates': {}, './types': { newCard: card } });
+  const { useStore, saveCardPortrait } = load('store.ts', { zustand: { create }, './store/history': load('store/history'), './tauri': { api }, './i18n': { tr: (key, vars) => key + JSON.stringify(vars ?? {}) }, './templates': {}, './types': { newCard: card } });
   useStore.setState({ projectRoot: 'D:/test/current', meta: clone(meta), cards: clone(cards), selectedId: cards[0].id });
   return { s: useStore, disk, writes, savePortrait: saveCardPortrait };
 }
