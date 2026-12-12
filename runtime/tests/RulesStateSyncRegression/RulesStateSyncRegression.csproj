@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SfRulesStateSync.cs" Link="SfRulesStateSync.cs" />
-    <Compile Include="../../src/SfRulesValues.cs" Link="SfRulesValues.cs" />
+    <Compile Include="../../src/Rules/SfRulesStateSync.cs" Link="SfRulesStateSync.cs" />
+    <Compile Include="../../src/Rules/SfRulesValues.cs" Link="SfRulesValues.cs" />
   </ItemGroup>
 </Project>

@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SfGameBridge.cs" Link="SfGameBridge.cs" />
-    <Compile Include="../../src/SfBridgeConsoleCmd.cs" Link="SfBridgeConsoleCmd.cs" />
-    <Compile Include="../../src/SfRemoveConsoleCmd.cs" Link="SfRemoveConsoleCmd.cs" />
+    <Compile Include="../../src/Bridge/SfGameBridge.cs" Link="SfGameBridge.cs" />
+    <Compile Include="../../src/Bridge/SfBridgeConsoleCmd.cs" Link="SfBridgeConsoleCmd.cs" />
+    <Compile Include="../../src/Bridge/SfRemoveConsoleCmd.cs" Link="SfRemoveConsoleCmd.cs" />
   </ItemGroup>
 </Project>

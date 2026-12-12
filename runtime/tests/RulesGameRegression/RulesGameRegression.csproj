@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SfRulesGame.cs" Link="SfRulesGame.cs" />
-    <Compile Include="../../src/SfRulePower.cs" Link="SfRulePower.cs" />
-    <Compile Include="../../src/SfRulesBudget.cs" Link="SfRulesBudget.cs" />
+    <Compile Include="../../src/Rules/SfRulesGame.cs" Link="SfRulesGame.cs" />
+    <Compile Include="../../src/Rules/SfRulePower.cs" Link="SfRulePower.cs" />
+    <Compile Include="../../src/Rules/SfRulesBudget.cs" Link="SfRulesBudget.cs" />
   </ItemGroup>
 </Project>

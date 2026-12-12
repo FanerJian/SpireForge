@@ -165,7 +165,7 @@ SpireForge 是一个**独立桌面 GUI 卡牌编辑器**，用于为《杀戮尖
   （内部 CreateCreature + AddCreature + NCombatRoom 挂视觉）+ `CreatureCmd.
   SetMaxAndCurrentHp`；怪物改名 = `LocManager.GetTable("monsters").MergeWith` 注入词条
   + `MonsterModel.get_Title` Harmony 后缀按实例替换（标记存 ConditionalWeakTable，
-  只影响生成的实例；语言切换后由 Title 读取路径兜底重注入）——见 `runtime/src/SfKaka.cs`；
+  只影响生成的实例；语言切换后由 Title 读取路径兜底重注入）——见 `runtime/src/Effects/SfKaka.cs`；
   玩家侧仪式 = `PowerCmd.Apply<RitualPower>`（原版邪教徒吟唱同款，对玩家同样生效：
   每回合结束 +力量）
 
@@ -235,7 +235,7 @@ spireforge/
 
 ## 五、效果目录（当前 + 扩展路径）
 
-运行时已实现（`runtime/src/SfEffectEngine.cs` 统一解释，新建卡与原版覆盖共用）：
+运行时已实现（`runtime/src/Effects/SfEffectEngine.cs` 统一解释，新建卡与原版覆盖共用）：
 
 | kind | 参数 | 游戏 API | 说明 |
 |---|---|---|---|

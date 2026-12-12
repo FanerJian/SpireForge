@@ -6,9 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SfDelayedPower.cs" Link="SfDelayedPower.cs" />
-    <Compile Include="../../src/SfDelayedValues.cs" Link="SfDelayedValues.cs" />
-    <Compile Include="../../src/SfDelayedText.cs" Link="SfDelayedText.cs" />
-    <Compile Include="../../src/SfCardDef.cs" Link="SfCardDef.cs" />
+    <Compile Include="../../src/Delayed/SfDelayedPower.cs" Link="SfDelayedPower.cs" />
+    <Compile Include="../../src/Delayed/SfDelayedValues.cs" Link="SfDelayedValues.cs" />
+    <Compile Include="../../src/Delayed/SfDelayedText.cs" Link="SfDelayedText.cs" />
+    <Compile Include="../../src/Core/SfCardDef.cs" Link="SfCardDef.cs" />
   </ItemGroup>
 </Project>

@@ -9,16 +9,16 @@
   <ItemGroup>
     <None Include="../../../schema/rules-v1.examples.json" Link="rules-v1.examples.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../EffectRegression/Stubs.cs" Link="Stubs.cs" />
-    <Compile Include="../../src/SfEffectEngine.cs" Link="SfEffectEngine.cs" />
-    <Compile Include="../../src/SfAttacks.cs" Link="SfAttacks.cs" />
-    <Compile Include="../../src/SfBuiltinEffects.cs" Link="SfBuiltinEffects.cs" />
-    <Compile Include="../../src/SfEffects.cs" Link="SfEffects.cs" />
-    <Compile Include="../../src/SfEvents.cs" Link="SfEvents.cs" />
-    <Compile Include="../../src/SfEffectDescriptor.cs" Link="SfEffectDescriptor.cs" />
-    <Compile Include="../../src/SfCardDef.cs" Link="SfCardDef.cs" />
-    <Compile Include="../../src/SfRulesBudget.cs" Link="SfRulesBudget.cs" />
-    <Compile Include="../../src/SfRulesValues.cs" Link="SfRulesValues.cs" />
-    <Compile Include="../../src/SfRulesValidation.cs" Link="SfRulesValidation.cs" />
-    <Compile Include="../../src/SfRulesEngine.cs" Link="SfRulesEngine.cs" />
+    <Compile Include="../../src/Effects/SfEffectEngine.cs" Link="SfEffectEngine.cs" />
+    <Compile Include="../../src/Effects/SfAttacks.cs" Link="SfAttacks.cs" />
+    <Compile Include="../../src/Effects/SfBuiltinEffects.cs" Link="SfBuiltinEffects.cs" />
+    <Compile Include="../../src/Api/SfEffects.cs" Link="SfEffects.cs" />
+    <Compile Include="../../src/Api/SfEvents.cs" Link="SfEvents.cs" />
+    <Compile Include="../../src/Api/SfEffectDescriptor.cs" Link="SfEffectDescriptor.cs" />
+    <Compile Include="../../src/Core/SfCardDef.cs" Link="SfCardDef.cs" />
+    <Compile Include="../../src/Rules/SfRulesBudget.cs" Link="SfRulesBudget.cs" />
+    <Compile Include="../../src/Rules/SfRulesValues.cs" Link="SfRulesValues.cs" />
+    <Compile Include="../../src/Rules/SfRulesValidation.cs" Link="SfRulesValidation.cs" />
+    <Compile Include="../../src/Rules/SfRulesEngine.cs" Link="SfRulesEngine.cs" />
   </ItemGroup>
 </Project>

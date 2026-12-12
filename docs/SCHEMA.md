@@ -3,7 +3,7 @@
 > 编辑器、Runtime、导入导出共用的唯一契约。
 > Rust 权威定义：`editor/src-tauri/src/model.rs`
 > TS 镜像：`editor/src/lib/types.ts`
-> Runtime 侧：`runtime/src/SfCardDef.cs`
+> Runtime 侧：`runtime/src/Core/SfCardDef.cs`
 
 格式3增加可视化规则及项目共享状态/组合模板。规则沿用 `custom` 效果结构，`handler:"sf_rules"`，`params.rules_version:1`；完整契约见 [RULES.md](RULES.md)。
 项目元数据增加可选 `rule_statuses` 和 `rule_templates`，缺省为空。规则程序携带所用状态快照，项目目录中的同ID定义在保存/导出/打包时更新该快照。发布格式3卡包要求 Runtime 0.2.0。

@@ -48,7 +48,7 @@ check('power target defaults and independent Power variables', () => {
   assert.ok(composeHookDescription('on_exhaust', c.effects).zhs.includes('随机敌人 2'));
 });
 check('variable names match the C# naming contract, including duplicate kinds', () => {
-  const runtime = fs.readFileSync(path.resolve(__dirname, '../../runtime/src/SfEffectEngine.cs'), 'utf8');
+  const runtime = fs.readFileSync(path.resolve(__dirname, '../../runtime/src/Effects/SfEffectEngine.cs'), 'utf8');
   const names = [...runtime.matchAll(/SfEffectKind\.(\w+) => "(\w+)"/g)];
   assert.equal(names.length, 15);
   for (const [, runtimeKind, expected] of names) {

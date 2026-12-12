@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/PackLoader.cs" Link="PackLoader.cs" />
-    <Compile Include="../../src/SfContentFingerprint.cs" Link="SfContentFingerprint.cs" />
-    <Compile Include="../../src/SfCardDef.cs" Link="SfCardDef.cs" />
+    <Compile Include="../../src/Loading/PackLoader.cs" Link="PackLoader.cs" />
+    <Compile Include="../../src/Core/SfContentFingerprint.cs" Link="SfContentFingerprint.cs" />
+    <Compile Include="../../src/Core/SfCardDef.cs" Link="SfCardDef.cs" />
   </ItemGroup>
 </Project>

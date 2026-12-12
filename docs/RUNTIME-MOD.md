@@ -24,27 +24,51 @@ Godot 源生成器缺失 → 引擎回调（`ResourceFormatLoader._Load` 等 GDV
 
 ## 二、源码结构
 
-| 文件 | 职责 |
-|---|---|
-| `RuntimeEntry.cs` | 入口（`[ModInitializer]`）：Harmony 挂钩、注册时序、自检 |
-| `PackLoader.cs` | 扫描 `res://<modId>/cards/*.json` → `SfCardDef` 注册表；`IdHelper`（Entry 派生）；`vanilla_id` 定义分流到 SfVanillaOverride |
-| `SfCardDef.cs` | 卡牌定义（JSON 反序列化 + 游戏枚举解析） |
-| `SfCardBase.cs` | 解释器基类：`CanonicalVars`（数值变量）/`OnPlay`（效果分派）/生命周期钩子/`OnUpgrade`/`PortraitPath` |
-| `SfEffectEngine.cs` | 静态效果解释器：SfCardBase 与原版卡覆盖（Harmony 前缀）共用同一执行逻辑 |
-| `SfVanillaOverride.cs` | 原版卡覆盖：改模板费用/类型/稀有度/目标/数值 + Harmony 替换 OnPlay/OnUpgrade + 生命周期钩子（on_draw 等，沿继承链补声明方法） |
-| `SfBuiltinEffects.cs` | 内置可组合自定义效果：sf_repeat/sf_random/sf_cond（无需写 mod 的"自定义特效"，Docs 表供目录导出） |
-| `SfVfx.cs` | 视觉特效解析/目录/播放：友好名 + vfx内路径 + res:// mod 场景；内置目录 = VfxCmd consts + *Vfx 节点反射 |
-| `SfAttacks.cs` | 伤害编排：打出走 DamageCmd.Attack（打击特效/音效/多段/攻击者特效），钩子默认 Tingsha 直结；构建失败回落逐段直结，执行错误由效果入口隔离 |
-| `SfEffects.cs` | 对外扩展 API（`SpireForge.Api`）：自定义效果注册表、卡包查询、日志 |
-| `SfEvents.cs` | 对外扩展 API：生命周期事件总线（BeforeEffect/AfterEffect/CardGranted，订阅者异常隔离） |
-| `SfGrant.cs` | 「添加至卡组」文件桥：sf_grant.json 排队、Runtime 每帧轮询即时消费（战斗外入组 / 战斗中额外塞手牌；启动时清上个会话的遗留清单，登记不跨会话） |
-| `SfCatalogExport.cs` | 游戏内容目录导出：全部已加载力量/怪物/卡牌（原版+mod）写 `spireforge-catalog.json`，供编辑器下拉合并展示 mod buff 等 |
-| `SfGrantConsoleCmd.cs` | 控制台命令 `sf_grant`（列出/永久拿卡，普通 Mod 会话可用，支持同步行动） |
-| `SfKaka.cs` | 战斗中生成敌人 + 实例级改名（ConditionalWeakTable 标记 + Title getter 后缀 + loc 词条注入） |
-| `SfHookTestCmd.cs` | 调试自测控制台命令 `sf_hooktest`（自动验证钩子/自定义效果，debug 模式） |
-| `EmitCardFactory.cs` | Reflection.Emit 生成卡牌空壳类型（每卡一个类型，ModelId 之必需） |
-| `SfPngLoader.cs` | 原始 PNG/JPEG/WebP 的 ResourceFormatLoader（命名空间隔离） |
-| `SpikeCards.cs` | 调试模式回归测试卡（需 `SpireForgeRuntime.debug` 文件启用） |
+`src/` 按职责分层。命名空间保持 `SpireForge.Runtime` / `SpireForge.Api`：目录只影响导航，
+反射仍按类型名解析，移动文件不改变游戏内行为。
+
+| 目录 | 文件 | 职责 |
+|---|---|---|
+| — | `RuntimeEntry.cs` | 入口（`[ModInitializer]`）：Harmony 挂钩、注册时序、自检 |
+| `Api/` | `SfEffects.cs` | 对外扩展 API（`SpireForge.Api`）：自定义效果注册表、卡包查询、日志 |
+| `Api/` | `SfEvents.cs` | 对外扩展 API：生命周期事件总线（BeforeEffect/AfterEffect/CardGranted，订阅者异常隔离） |
+| `Api/` | `SfGrant.cs` | 「添加至卡组」文件桥：sf_grant.json 排队、Runtime 每帧轮询即时消费（战斗外入组 / 战斗中额外塞手牌；启动时清上个会话的遗留清单，登记不跨会话） |
+| `Api/` | `SfEffectDescriptor.cs` | 效果描述元数据契约（可选 UI/校验信息）；`Register(string, handler)` 用法保持兼容 |
+| `Core/` | `SfCardDef.cs` | 卡牌定义（JSON 反序列化 + 游戏枚举解析） |
+| `Core/` | `SfContentRegistry.cs` | 已注册模型登记（只记录规范模型，不为发现内容而构造第三方类型） |
+| `Core/` | `SfContentFingerprint.cs` | 各对等端都会解释的数据的稳定定长摘要（多人一致性握手） |
+| `Loading/` | `PackLoader.cs` | 扫描 `res://<modId>/cards/*.json` → `SfCardDef` 注册表；`IdHelper`（Entry 派生）；`vanilla_id` 定义分流到 SfVanillaOverride |
+| `Loading/` | `EmitCardFactory.cs` | Reflection.Emit 生成卡牌空壳类型（每卡一个类型，ModelId 之必需） |
+| `Loading/` | `SfPngLoader.cs` | 原始 PNG/JPEG/WebP 的 ResourceFormatLoader（命名空间隔离） |
+| `Loading/` | `SfPoolRegistry.cs` | 已加载 mod 信息与第三方卡池解析（`mod:sts2:<类型>` 动态路径） |
+| `Effects/` | `SfCardBase.cs` | 解释器基类：`CanonicalVars`（数值变量）/`OnPlay`（效果分派）/生命周期钩子/`OnUpgrade`/`PortraitPath` |
+| `Effects/` | `SfEffectEngine.cs` | 静态效果解释器：SfCardBase 与原版卡覆盖（Harmony 前缀）共用同一执行逻辑 |
+| `Effects/` | `SfAttacks.cs` | 伤害编排：打出走 DamageCmd.Attack（打击特效/音效/多段/攻击者特效），钩子默认 Tingsha 直结；构建失败回落逐段直结，执行错误由效果入口隔离 |
+| `Effects/` | `SfBuiltinEffects.cs` | 内置可组合自定义效果：sf_repeat/sf_random/sf_cond（无需写 mod 的"自定义特效"，Docs 表供目录导出） |
+| `Effects/` | `SfKaka.cs` | 战斗中生成敌人 + 实例级改名（ConditionalWeakTable 标记 + Title getter 后缀 + loc 词条注入） |
+| `Delayed/` | `SfDelayedPower.cs` | 延迟效果承载力量：层数即剩余回合，按 timing 触发内嵌效果并减层 |
+| `Delayed/` | `SfDelayedText.cs` | 延迟效果的描述文本合成（回合前缀与嵌套结构） |
+| `Delayed/` | `SfDelayedValues.cs` | 延迟效果的数值推导（升级与倍数展开） |
+| `Rules/` | `SfRulesEngine.cs` | 规则数据的受限执行器，基础游戏动作沿用现有效果入口 |
+| `Rules/` | `SfRulesGame.cs` | 规则与游戏状态的对接（选牌、目标、行动队列） |
+| `Rules/` | `SfRulesValues.cs` | 规则数值求值与变量绑定 |
+| `Rules/` | `SfRulesValidation.cs` | 规则定义与引用的发布期校验 |
+| `Rules/` | `SfRulesBudget.cs` | 规则执行预算（防止无限递归与爆炸展开） |
+| `Rules/` | `SfRulesStateSync.cs` | 战斗快照中的规则状态摘要（计数器、自定义状态、延迟效果） |
+| `Rules/` | `SfRulePower.cs` | 规则状态实例的承载力量 |
+| `Vfx/` | `SfVfx.cs` | 视觉特效解析/目录/播放：友好名 + vfx内路径 + res:// mod 场景；内置目录 = VfxCmd consts + *Vfx 节点反射 |
+| `Bridge/` | `SfGameBridge.cs` | 游戏主线程认领编辑器请求，沿 ConsoleCmdGameAction 进入原版同步行动队列 |
+| `Bridge/` | `SfBridgeConsoleCmd.cs` | 内部同步传输命令（由游戏 mod 命令扫描器发现） |
+| `Bridge/` | `SfGrantConsoleCmd.cs` | 控制台命令 `sf_grant`（列出/永久拿卡，普通 Mod 会话可用，支持同步行动） |
+| `Bridge/` | `SfRemoveConsoleCmd.cs` | 按整副牌组修订号精确移除所选主牌组实例 |
+| `Bridge/` | `SfStartChoice.cs` | 战斗开始时把交互续体交还原版钩子队列 |
+| `Bridge/` | `SfModActions.cs` | 显式声明的 mod 命令适配器（`spireforge-actions.json`，无需重编 Runtime） |
+| `Bridge/` | `SfMultiplayer.cs` | 原版 mod 版本握手挂接（附加卡包与玩法程序集摘要） |
+| `Compat/` | `SfVanillaOverride.cs` | 原版卡覆盖：改模板费用/类型/稀有度/目标/数值 + Harmony 替换 OnPlay/OnUpgrade + 生命周期钩子（on_draw 等，沿继承链补声明方法） |
+| `Compat/` | `SfCatalogExport.cs` | 游戏内容目录导出：全部已加载力量/怪物/卡牌（原版+mod）写 `spireforge-catalog.json`，供编辑器下拉合并展示 mod buff 等 |
+| `Compat/` | `SfSummonLayout.cs` | 无站位表遭遇的敌人排版（复刻原版横向等距铺开，超量时压缩间距） |
+| `Diagnostics/` | `SpikeCards.cs` | 调试模式回归测试卡（需 `SpireForgeRuntime.debug` 文件启用） |
+| `Diagnostics/` | `SfHookTestCmd.cs` | 调试自测控制台命令 `sf_hooktest`（自动验证钩子/自定义效果，debug 模式） |
 
 ## 三、关键设计决策（含实测依据）
 

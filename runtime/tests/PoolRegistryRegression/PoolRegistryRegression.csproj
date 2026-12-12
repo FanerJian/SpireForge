@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SfPoolRegistry.cs" Link="SfPoolRegistry.cs" />
+    <Compile Include="../../src/Loading/SfPoolRegistry.cs" Link="SfPoolRegistry.cs" />
   </ItemGroup>
 </Project>

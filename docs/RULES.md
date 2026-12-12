@@ -48,7 +48,7 @@ RuleStatus：`{ id, name:LocText, description:LocText, icon:string, stacking:'ad
 - `editor/src/lib/rules.ts`：前端类型、默认值、目录、描述与纯函数。
 - `editor/src/components/pp/RulesEditor.tsx`：规则、表达式和共享状态的编辑界面。
 - `editor/src-tauri/src/rules.rs`：契约校验、状态绑定和递归打包辅助。
-- `runtime/src/SfRules*.cs`：规则执行、数值与计数器、选择操作和状态实例。
+- `runtime/src/Rules/SfRules*.cs`：规则执行、数值与计数器、选择操作和状态实例。
 - 独立回归覆盖序列化往返、分支与嵌套、动态数值、预算、状态及选牌命令边界。
 
 ## 描述生成
