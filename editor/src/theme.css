@@ -226,19 +226,40 @@ select.sf-input { padding-right: 28px; }
   50% { transform: scale(1) skewY(calc(var(--sf-motion-amp, .02) * -80deg)); }
 }
 
+.sf-art-sway, .sf-art-float { position: absolute; inset: 0; transform: scale(var(--sf-motion-cover, 1.04)); }
+.sf-art-sway img, .sf-art-float img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sf-art-sway > img { animation: sf-art-sway var(--sf-sway-dur, 14s) var(--sf-ease-in-out) infinite; }
+@keyframes sf-art-sway {
+  0%, 100% { transform: translateX(calc(var(--sf-sway-amp, .02) * -100%)) rotate(calc(var(--sf-motion-amp, .02) * -35deg)); }
+  50% { transform: translateX(calc(var(--sf-sway-amp, .02) * 100%)) rotate(calc(var(--sf-motion-amp, .02) * 35deg)); }
+}
+.sf-art-float > img { animation: sf-art-float var(--sf-float-dur, 16.7s) var(--sf-ease-in-out) infinite; }
+@keyframes sf-art-float {
+  0%, 100% { transform: translateY(calc(var(--sf-float-amp, .02) * 100%)); }
+  50% { transform: translateY(calc(var(--sf-float-amp, .02) * -100%)); }
+}
+.sf-art-pulse { animation: sf-art-pulse var(--sf-pulse-dur, 9.3s) var(--sf-ease-in-out) infinite; }
+@keyframes sf-art-pulse {
+  0%, 48%, 100% { transform: scale(1); }
+  14% { transform: scale(var(--sf-pulse-peak, 1.02)); }
+  23% { transform: scale(1.002); }
+  34% { transform: scale(var(--sf-pulse-sub, 1.011)); }
+}
+
 /* 闪光叠层 */
 .sf-shine { position: absolute; inset: 0; pointer-events: none; }
 
-/* 扫光：光带整段在卡外起止，并带首尾淡入淡出，循环处没有跳变。
+/* 扫光：支持单道或多道错开扫过，带首尾淡入淡出。
    18% / 82% 对应 cardVisualTiming.ts 的 SF_SWEEP_EDGE（检查脚本核对）。 */
 .sf-shine-sweep { overflow: hidden; mix-blend-mode: screen; }
-.sf-shine-sweep::after {
-  content: ''; position: absolute; top: -30%; bottom: -30%; left: 0;
+.sf-shine-sweep > i {
+  position: absolute; top: -30%; bottom: -30%; left: 0;
   width: calc(var(--sf-sweep-width, .3) * 200%);
   background: linear-gradient(90deg, transparent, var(--sf-glow, #fff2c7) 50%, transparent);
   opacity: 0;
   will-change: transform, opacity;
   animation: sf-sweep-run var(--sf-sweep-dur, 3.2s) linear infinite;
+  animation-delay: calc(var(--sf-sweep-dur, 3.2s) * var(--sf-sweep-phase, 0) * -1);
 }
 @keyframes sf-sweep-run {
   0% { transform: translateX(-150%) skewX(var(--sf-sweep-skew, -25deg)); opacity: 0; }
@@ -247,11 +268,18 @@ select.sf-input { padding-right: 28px; }
   100% { transform: translateX(var(--sf-sweep-travel, 267%)) skewX(var(--sf-sweep-skew, -25deg)); opacity: 0; }
 }
 
-/* 边框光：余弦脉冲，谷值由 --sf-border-floor 给定，模糊半径按卡图窗口宽度换算 */
+/* 边框光与边缘暗角 */
 .sf-shine-border {
   mix-blend-mode: screen;
   box-shadow: inset 0 0 var(--sf-border-blur, 16px) 0 var(--sf-glow, #ffcc73);
   opacity: var(--sf-shine-alpha, .45);
+  will-change: opacity;
+  animation: sf-border-pulse var(--sf-border-dur, 3.5s) var(--sf-ease-in-out) infinite;
+}
+.sf-shine-border-vignette {
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 var(--sf-border-blur, 32px) calc(var(--sf-border-blur, 32px) * .25) #000;
+  opacity: var(--sf-shine-alpha, .55);
   will-change: opacity;
   animation: sf-border-pulse var(--sf-border-dur, 3.5s) var(--sf-ease-in-out) infinite;
 }
@@ -260,11 +288,8 @@ select.sf-input { padding-right: 28px; }
   50% { opacity: var(--sf-shine-alpha, .45); }
 }
 
-/* 全息：色带与光泽带都是「按周期重复的渐变 + 位移一个周期」，首尾同色所以循环处无缝。
-   背景图不重复、尺寸大于窗口（多出一个周期），位移全程都盖满窗口，不会露出接缝。
-   着色器里色带亮度 = 峰值 × mix(谷值, 1, 光泽)，预览用「色带整体乘峰值 + 正片叠底的明暗带」同构。
-   这两层用 background-position 推进（渐变填充，重绘面积只有卡图窗口）；其余效果一律只动 transform / opacity。 */
-.sf-shine-holo { mix-blend-mode: screen; overflow: hidden; opacity: var(--sf-shine-alpha, .35); }
+/* 全息：支持经典彩虹与双色自定义 + 混合模式切换 */
+.sf-shine-holo { mix-blend-mode: var(--sf-holo-blend, screen); overflow: hidden; opacity: var(--sf-shine-alpha, .35); }
 .sf-shine-holo::before {
   content: ''; position: absolute; inset: 0;
   background-image: var(--sf-holo-gradient);
@@ -314,6 +339,78 @@ select.sf-input { padding-right: 28px; }
   33.33% { opacity: 0; transform: scale(.6); }
   100% { opacity: 0; transform: scale(.6); }
 }
+
+/* 极光：双色柔光波浪流 */
+.sf-shine-aurora { mix-blend-mode: screen; overflow: hidden; opacity: var(--sf-shine-alpha, .45); }
+.sf-shine-aurora::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: var(--sf-aurora-gradient);
+  background-size: calc(100% + var(--sf-aurora-period, 0px)) calc(100% + var(--sf-aurora-period, 0px));
+  background-repeat: no-repeat;
+  animation: sf-aurora-flow var(--sf-aurora-dur, 4.5s) linear infinite;
+}
+@keyframes sf-aurora-flow {
+  from { background-position: var(--sf-aurora-from, 0 0); }
+  to { background-position: var(--sf-aurora-to, 0 0); }
+}
+
+/* 能量脉冲波：中心扩散同心环 */
+.sf-shine-pulse_wave { mix-blend-mode: screen; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.sf-shine-pulse_wave::before {
+  content: ''; width: 120%; height: 120%; border-radius: 9999px;
+  background: radial-gradient(circle, transparent 42%, var(--sf-glow, #73d2ff) 52%, transparent 62%);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: sf-pulse-wave-run var(--sf-pulse-wave-dur, 2.2s) var(--sf-ease-out) infinite;
+}
+@keyframes sf-pulse-wave-run {
+  0% { transform: scale(.15); opacity: 0; }
+  20% { opacity: var(--sf-shine-alpha, .5); }
+  85% { opacity: calc(var(--sf-shine-alpha, .5) * .35); }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+/* 余烬粒子：上升光粒 */
+.sf-shine-embers { mix-blend-mode: screen; overflow: hidden; }
+.sf-shine-embers > i {
+  position: absolute;
+  width: var(--sf-embers-size, 10px);
+  height: var(--sf-embers-size, 10px);
+  border-radius: 9999px;
+  background: radial-gradient(circle, var(--sf-glow, #ff9248) 0%, transparent 72%);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: sf-embers-rise var(--sf-embers-dur, 4.8s) linear infinite;
+  animation-delay: calc(var(--sf-embers-dur, 4.8s) * var(--sf-ember-phase, 0) * -1);
+}
+@keyframes sf-embers-rise {
+  0% { transform: translate(0, 12px) scale(.6); opacity: 0; }
+  18% { opacity: var(--sf-shine-alpha, .55); transform: translate(calc(var(--sf-ember-drift, 0px) * .3), -24px) scale(1); }
+  80% { opacity: calc(var(--sf-shine-alpha, .55) * .7); transform: translate(var(--sf-ember-drift, 0px), -140px) scale(.8); }
+  100% { transform: translate(var(--sf-ember-drift, 0px), -190px) scale(.4); opacity: 0; }
+}
+
+/* 棱镜光栅 */
+.sf-shine-prism { mix-blend-mode: screen; overflow: hidden; opacity: var(--sf-shine-alpha, .4); }
+.sf-shine-prism::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: var(--sf-prism-gradient);
+  background-size: calc(100% + var(--sf-prism-period, 0px)) calc(100% + var(--sf-prism-period, 0px));
+  background-repeat: no-repeat;
+  animation: sf-prism-flow var(--sf-prism-dur, 2.8s) linear infinite;
+}
+@keyframes sf-prism-flow {
+  from { background-position: var(--sf-prism-from, 0 0); }
+  to { background-position: var(--sf-prism-to, 0 0); }
+}
+
+/* 自定义着色器占位柔光预览 */
+.sf-shine-custom {
+  mix-blend-mode: screen; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, var(--sf-glow, #a78bfa) 0%, var(--sf-glow-2, #38bdf8) 45%, transparent 78%);
+  opacity: calc(var(--sf-shine-alpha, .5) * .42);
+  animation: sf-border-pulse var(--sf-custom-dur, 3.6s) var(--sf-ease-in-out) infinite;
+}
 }
 
 /* 减弱动效：控件过渡收到几乎为零，卡面效果停在静态首帧（保留可读的静态画面）。
@@ -322,8 +419,9 @@ select.sf-input { padding-right: 28px; }
 @media (prefers-reduced-motion: reduce) {
   :root { --sf-dur-1: 1ms; --sf-dur-2: 1ms; --sf-dur-3: 1ms; --sf-dur-4: 1ms; --sf-press-scale: 1; }
   .sf-card-motion *, .sf-shine, .sf-shine::before, .sf-shine::after, .sf-shine > i,
-  .sf-art-breathe, .sf-art-drift, .sf-art-ripple, .sf-art-drift > *, .sf-art-ripple > * { animation: none !important; }
-  .sf-shine-sweep::after, .sf-shine-sparkle > i { opacity: 0 !important; }
+  .sf-art-breathe, .sf-art-drift, .sf-art-ripple, .sf-art-sway > *, .sf-art-float > *, .sf-art-pulse,
+  .sf-art-drift > *, .sf-art-ripple > * { animation: none !important; }
+  .sf-shine-sweep > i, .sf-shine-sparkle > i, .sf-shine-embers > i, .sf-shine-pulse_wave::before { opacity: 0 !important; }
   [data-editor-modal], [data-editor-modal] > :first-child, dialog[data-editor-modal], dialog[data-editor-modal]::backdrop,
   .sf-toast, .sf-fade-in, .sf-card-switch, .sf-tab-switch, .sf-batch-bar, .sf-batch-check,
   .sf-disclosure[open] > .sf-disclosure-body, .sf-rule-workspace[data-expanded="true"] { animation: none !important; }

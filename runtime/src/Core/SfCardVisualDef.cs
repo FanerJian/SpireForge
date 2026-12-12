@@ -43,6 +43,15 @@ public static class SfCardMotionMode
 
     /// <summary>涟漪：卡图细微扭曲波动。</summary>
     public const string Ripple = "ripple";
+
+    /// <summary>摇摆：轻柔水平左右偏摆。</summary>
+    public const string Sway = "sway";
+
+    /// <summary>脉冲：双拍心跳式缩放律动。</summary>
+    public const string Pulse = "pulse";
+
+    /// <summary>悬浮：垂直轻柔上下浮动。</summary>
+    public const string Float = "float";
 }
 
 /// <summary>卡图动态定义。</summary>
@@ -93,7 +102,9 @@ public sealed class SfCardMotion
     public bool IsFrames => ModeName == SfCardMotionMode.Frames && !string.IsNullOrWhiteSpace(Sheet);
 
     [JsonIgnore]
-    public bool IsProcedural => ModeName is SfCardMotionMode.Breathe or SfCardMotionMode.Drift or SfCardMotionMode.Ripple;
+    public bool IsProcedural => ModeName is
+        SfCardMotionMode.Breathe or SfCardMotionMode.Drift or SfCardMotionMode.Ripple
+        or SfCardMotionMode.Sway or SfCardMotionMode.Pulse or SfCardMotionMode.Float;
 
     [JsonIgnore]
     public int FrameCount
@@ -128,18 +139,37 @@ public static class SfCardShineKind
 
     /// <summary>星点闪粉：随机位置闪烁的细碎光点。</summary>
     public const string Sparkle = "sparkle";
+
+    /// <summary>极光流光：双色波浪光幕。</summary>
+    public const string Aurora = "aurora";
+
+    /// <summary>能量脉冲波：中心扩散同心光环。</summary>
+    public const string PulseWave = "pulse_wave";
+
+    /// <summary>浮光余烬：底部升腾发光微粒。</summary>
+    public const string Embers = "embers";
+
+    /// <summary>棱镜折射：斜向双色折射光栅。</summary>
+    public const string Prism = "prism";
+
+    /// <summary>自定义着色器代码或文件。</summary>
+    public const string Custom = "custom";
 }
 
 /// <summary>单个闪光效果。通用字段只有颜色/强度/速度，其余按 kind 取用。</summary>
 public sealed class SfCardShine
 {
-    /// <summary>sweep / border / holo / sparkle；未知值忽略。</summary>
+    /// <summary>sweep / border / holo / sparkle / aurora / pulse_wave / embers / prism / custom；未知值忽略。</summary>
     [JsonPropertyName("kind")]
     public string Kind { get; set; } = "";
 
     /// <summary>颜色 #rrggbb 或 #aarrggbb；缺省按 effect 内置默认色。</summary>
     [JsonPropertyName("color")]
     public string Color { get; set; } = "";
+
+    /// <summary>副色 #rrggbb 或 #aarrggbb；缺省按各通道内置副色。</summary>
+    [JsonPropertyName("color2")]
+    public string Color2 { get; set; } = "";
 
     /// <summary>强度 0–1（整体亮度）。</summary>
     [JsonPropertyName("intensity")]
@@ -153,25 +183,55 @@ public sealed class SfCardShine
     [JsonPropertyName("width")]
     public decimal Width { get; set; } = 0m;
 
-    /// <summary>扫光角度（度）。</summary>
+    /// <summary>扫光/棱镜角度（度）。</summary>
     [JsonPropertyName("angle")]
     public decimal Angle { get; set; } = 0m;
 
-    /// <summary>全息色带密度（0.1–3）。</summary>
+    /// <summary>色带/粒子密度（0.1–3）。</summary>
     [JsonPropertyName("scale")]
     public decimal Scale { get; set; } = 0m;
+
+    /// <summary>扫光道数（1–3）。</summary>
+    [JsonPropertyName("count")]
+    public int Count { get; set; } = 1;
+
+    /// <summary>扫光周期内间隔比例（0–0.8）。</summary>
+    [JsonPropertyName("gap")]
+    public decimal Gap { get; set; } = 0m;
+
+    /// <summary>边框风格（glow | vignette）。</summary>
+    [JsonPropertyName("style")]
+    public string Style { get; set; } = "";
+
+    /// <summary>混合模式（screen | add | overlay）。</summary>
+    [JsonPropertyName("blend")]
+    public string Blend { get; set; } = "";
+
+    /// <summary>自定义着色器代码片段或完整代码。</summary>
+    [JsonPropertyName("code")]
+    public string Code { get; set; } = "";
+
+    /// <summary>自定义着色器文件路径（打包后 shaders/…）。</summary>
+    [JsonPropertyName("shader")]
+    public string Shader { get; set; } = "";
 
     [JsonIgnore]
     public string KindName => (Kind ?? "").Trim().ToLowerInvariant();
 
     [JsonIgnore]
     public bool IsEmpty => Intensity <= 0 || !(KindName is
-        SfCardShineKind.Sweep or SfCardShineKind.Border or SfCardShineKind.Holo or SfCardShineKind.Sparkle);
+        SfCardShineKind.Sweep or SfCardShineKind.Border or SfCardShineKind.Holo or SfCardShineKind.Sparkle
+        or SfCardShineKind.Aurora or SfCardShineKind.PulseWave or SfCardShineKind.Embers or SfCardShineKind.Prism
+        or SfCardShineKind.Custom);
 
     /// <summary>#rrggbb / #aarrggbb → Godot 颜色分量（解析失败返回 null，调用方用内置默认色）。</summary>
-    public (float R, float G, float B)? Rgb()
+    public (float R, float G, float B)? Rgb() => ParseHex(Color);
+
+    public (float R, float G, float B)? Rgb2() => ParseHex(Color2);
+
+    private static (float R, float G, float B)? ParseHex(string? hex)
     {
-        var s = (Color ?? "").Trim().TrimStart('#');
+        var s = (hex ?? "").Trim().TrimStart('#');
         if (s.Length != 6 && s.Length != 8)
         {
             return null;

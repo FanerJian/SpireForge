@@ -1,6 +1,6 @@
 [package]
 name = "editor"
-version = "0.5.4"
+version = "0.5.5"
 description = "SpireForge card pack editor"
 authors = ["SpireForge contributors"]
 edition = "2021"

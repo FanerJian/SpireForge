@@ -10,13 +10,13 @@ A card editor for Slay the Spire 2. Design cards, rules and custom statuses, pre
 
 ## Getting started
 
-1. Download and extract `SpireForge-0.5.4-win64.zip`, then run `editor.exe`. Requires Windows 10/11 and WebView2.
+1. Download and extract `SpireForge-0.5.5-win64.zip`, then run `editor.exe`. Requires Windows 10/11 and WebView2.
 2. Select your game folder. Close the game while the editor installs the bundled Runtime 0.3.0.
 3. Create or open a pack, edit cards, and use **Publish / Install**.
 
 The current compatibility target is **v0.113.1 public-beta**, including **The Fool** in the default pools. API metadata checks, compilation against installed game assemblies and automated regressions have passed. In-game combat and new-mode verification remain follow-up work; see the [compatibility record](docs/GAME-COMPATIBILITY-0.113.0.md).
 
-Release **0.5.4 / Runtime 0.3.0** targets **v0.113.1 public-beta**, building on multiplayer checks, rule/status validation, game tools, and card motion (stackable animated artwork & shine, GIF atlas splitting, shader-matched preview) with direct blank card creation, batch copy/delete selection, and refined smooth transitions. See [CHANGELOG](CHANGELOG.md) for details.
+Release **0.5.5 / Runtime 0.3.0** targets **v0.113.1 public-beta**, expanding card motion to 8 portrait animations, 8 built-in shine effects (including vignette, dual-color holo, multi-sweep), and custom Godot shader code/file support alongside batch card management and refined transitions. See [CHANGELOG](CHANGELOG.md) for details.
 
 ## Features
 

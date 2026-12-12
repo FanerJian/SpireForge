@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLang } from '../lib/i18n';
 
 export interface ComboItem {
@@ -41,10 +42,12 @@ export function Combobox({ value, items, onChange, fallbackDisplay, searchPlaceh
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number; width: number; maxListHeight: number } | null>(null);
 
   const byValue = useMemo(() => new Map(items.map((i) => [i.value, i])), [items]);
   const current = byValue.get(value);
@@ -61,10 +64,50 @@ export function Combobox({ value, items, onChange, fallbackDisplay, searchPlaceh
       || (i.keywords ?? '').toLowerCase().includes(q));
   }, [items, query]);
 
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (rect.bottom < 0 || rect.top > vh) {
+      setOpen(false);
+      return;
+    }
+    const width = Math.min(352, Math.floor(vw * 0.8));
+    const left = Math.max(12, Math.min(rect.left, vw - width - 12));
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const maxListHeight = Math.max(120, Math.min(288, (openUp ? spaceAbove : spaceBelow) - 56));
+    setMenuPos(openUp
+      ? { left, bottom: vh - rect.top + 4, width, maxListHeight }
+      : { left, top: rect.bottom + 4, width, maxListHeight });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updatePosition();
+    const onScroll = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      updatePosition();
+    };
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, updatePosition]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -126,8 +169,17 @@ export function Combobox({ value, items, onChange, fallbackDisplay, searchPlaceh
         <span className="min-w-0 flex-1 truncate">{display}</span>
         <span className="shrink-0 text-[10px] text-slate-500">▼</span>
       </button>
-      {open && (
-        <div className="absolute z-50 mt-1 w-[min(22rem,80vw)] rounded-xl border border-white/10 bg-[var(--lk-color-surface)] shadow-2xl shadow-black/60">
+      {open && menuPos && createPortal(
+        <div
+          ref={menuRef}
+          style={{
+            left: menuPos.left,
+            top: menuPos.top,
+            bottom: menuPos.bottom,
+            width: menuPos.width,
+          }}
+          className="sf-batch-bar fixed z-[80] rounded-xl border border-white/15 bg-[#14141c] shadow-2xl shadow-black/80"
+        >
           <div className="border-b border-white/10 p-2">
             <input
               ref={searchRef}
@@ -137,14 +189,14 @@ export function Combobox({ value, items, onChange, fallbackDisplay, searchPlaceh
               aria-controls={listId}
               aria-autocomplete="list"
               aria-activedescendant={filtered[active] ? `${listId}-${active}` : undefined}
-              className="w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-sky-400/40"
+              className="w-full rounded-lg border border-white/10 bg-[#08080e] px-2.5 py-1.5 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-sky-400/40"
               placeholder={searchPlaceholder}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setActive(0); }}
               onKeyDown={onKey}
             />
           </div>
-          <div id={listId} role="listbox" aria-label={searchPlaceholder} ref={listRef} className="max-h-72 overflow-y-auto p-1">
+          <div id={listId} role="listbox" aria-label={searchPlaceholder} ref={listRef} style={{ maxHeight: menuPos.maxListHeight }} className="overflow-y-auto p-1">
             {filtered.map((it, idx) => (
               <button
                 key={it.value}
@@ -180,7 +232,8 @@ export function Combobox({ value, items, onChange, fallbackDisplay, searchPlaceh
               <div className="px-2 py-3 text-center text-xs text-slate-600">{lang === 'en' ? 'No match' : '无匹配'}</div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

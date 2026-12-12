@@ -6,7 +6,7 @@
  *     保证写盘 JSON 只有一处形态（Runtime 侧字段全部有缺省，双向兼容）。
  */
 import type { CardMotionDef, CardMotionMode, CardShineDef, CardShineKind, CardVisualDef } from './types';
-import { SHINE_DEFAULT_COLOR } from './cardVisualTiming';
+import { SHINE_DEFAULT_COLOR, SHINE_DEFAULT_COLOR2 } from './cardVisualTiming';
 
 export interface SheetResult {
   png: Uint8Array<ArrayBuffer>;
@@ -119,22 +119,117 @@ export function normalizeMotion(mode: CardMotionMode, base?: CardMotionDef | nul
 /** 闪光效果的出厂参数（颜色与着色器缺省色同源，见 cardVisualTiming.ts）。 */
 export function defaultShine(kind: CardShineKind): CardShineDef {
   const color = SHINE_DEFAULT_COLOR[kind];
+  const color2 = SHINE_DEFAULT_COLOR2[kind];
   switch (kind) {
     case 'sweep':
-      return { kind, color, intensity: 0.5, speed: 1, width: 0.3, angle: 25 };
+      return { kind, color, intensity: 0.5, speed: 1, width: 0.3, angle: 25, count: 1, gap: 0 };
     case 'border':
-      return { kind, color, intensity: 0.45, speed: 1, width: 0.1 };
+      return { kind, color, intensity: 0.45, speed: 1, width: 0.1, style: 'glow' };
     case 'holo':
-      return { kind, color: '', intensity: 0.35, speed: 1, scale: 1 };
-    default:
-      return { kind: 'sparkle', color, intensity: 0.5, speed: 1 };
+      return { kind, color: '', color2: '', intensity: 0.35, speed: 1, scale: 1, blend: 'screen' };
+    case 'sparkle':
+      return { kind, color, intensity: 0.5, speed: 1 };
+    case 'aurora':
+      return { kind, color, color2, intensity: 0.45, speed: 1, scale: 1 };
+    case 'pulse_wave':
+      return { kind, color, intensity: 0.5, speed: 1, width: 0.18 };
+    case 'embers':
+      return { kind, color, intensity: 0.55, speed: 1, scale: 1 };
+    case 'prism':
+      return { kind, color, color2, intensity: 0.4, speed: 1, width: 0.25, angle: 35, scale: 1 };
+    case 'custom':
+      return {
+        kind,
+        color,
+        color2,
+        intensity: 0.5,
+        speed: 1,
+        code: CUSTOM_SHADER_PRESETS[0].code,
+      };
   }
 }
 
-/** 只保留有实义的字段，避免把 UI 临时状态写进卡牌 JSON。 */
+export interface CustomShaderPreset {
+  id: string;
+  label: { zh: string; en: string };
+  code: string;
+}
+
+/** 供快速试用的内置 Godot 着色器预设（可自由二次编辑）。 */
+export const CUSTOM_SHADER_PRESETS: CustomShaderPreset[] = [
+  {
+    id: 'rune_ring',
+    label: { zh: '星环流光', en: 'Rune Ring' },
+    code: `shader_type canvas_item;
+render_mode blend_add, unshaded;
+
+uniform float intensity = 0.5;
+uniform float speed = 1.0;
+uniform float aspect = 1.6;
+uniform float phase = 0.0;
+uniform vec4 color : source_color = vec4(0.65, 0.55, 0.98, 1.0);
+uniform vec4 color2 : source_color = vec4(0.22, 0.74, 0.97, 1.0);
+
+void fragment() {
+    vec2 p = UV - 0.5;
+    p.x *= aspect;
+    float r = length(p);
+    float a = atan(p.y, p.x) + TIME * speed * 1.4 + phase * 6.28318;
+    float ring = exp(-pow((r - 0.36) * 14.0, 2.0));
+    float wave = 0.5 + 0.5 * sin(a * 6.0);
+    vec3 c = mix(color.rgb, color2.rgb, wave);
+    COLOR = vec4(c * ring * (0.55 + 0.45 * wave) * intensity, 1.0);
+}`,
+  },
+  {
+    id: 'energy_grid',
+    label: { zh: '能量扫描纹', en: 'Energy Scan Grid' },
+    code: `shader_type canvas_item;
+render_mode blend_add, unshaded;
+
+uniform float intensity = 0.5;
+uniform float speed = 1.0;
+uniform float aspect = 1.6;
+uniform float phase = 0.0;
+uniform vec4 color : source_color = vec4(0.25, 0.90, 0.75, 1.0);
+uniform vec4 color2 : source_color = vec4(0.35, 0.55, 1.0, 1.0);
+
+void fragment() {
+    float scan = sin(UV.y * 90.0 - TIME * speed * 5.0) * 0.5 + 0.5;
+    float bar = smoothstep(0.0, 0.15, abs(fract(UV.y - TIME * speed * 0.28 + phase) - 0.5));
+    float glow = (1.0 - bar) * (0.4 + 0.6 * scan);
+    vec3 c = mix(color.rgb, color2.rgb, UV.x);
+    COLOR = vec4(c * glow * intensity, 1.0);
+}`,
+  },
+  {
+    id: 'chromatic_wave',
+    label: { zh: '流体极彩', en: 'Chromatic Fluid' },
+    code: `shader_type canvas_item;
+render_mode blend_add, unshaded;
+
+uniform float intensity = 0.5;
+uniform float speed = 1.0;
+uniform float aspect = 1.6;
+uniform float phase = 0.0;
+uniform vec4 color : source_color = vec4(1.0, 0.48, 0.72, 1.0);
+uniform vec4 color2 : source_color = vec4(0.45, 0.85, 1.0, 1.0);
+
+void fragment() {
+    float t = TIME * speed * 0.9 + phase * 6.28318;
+    float w1 = sin(UV.x * 5.0 + t + sin(UV.y * 4.0 - t));
+    float w2 = cos(UV.y * 6.0 - t * 0.8);
+    float m = 0.5 + 0.25 * (w1 + w2);
+    vec3 c = mix(color.rgb, color2.rgb, clamp(m, 0.0, 1.0));
+    COLOR = vec4(c * (0.4 + 0.6 * m) * intensity, 1.0);
+}`,
+  },
+];
+
+/** 保留编辑中设置的所有闪光条目（强度为 0 也保留，避免手滑误删）。 */
 export function compactVisual(visual: CardVisualDef | null | undefined): CardVisualDef | null {
   if (!visual) return null;
-  const shine = (visual.shine ?? []).filter((s) => s.intensity > 0);
+  const shine = visual.shine ?? [];
   const motion = visual.motion && visual.motion.mode !== 'still' ? visual.motion : null;
   if (!motion && shine.length === 0) return null;
   return { ...(motion ? { motion } : {}), ...(shine.length ? { shine } : {}) };

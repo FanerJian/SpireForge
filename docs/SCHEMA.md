@@ -335,7 +335,7 @@ gold/spawn/summon 的描述带得失/去向措辞，编辑器生成字面数值�
 
 | 字段 | 语义 |
 |---|---|
-| `mode` | `still`（缺省）/`frames`（序列帧）/`breathe`（呼吸）/`drift`（漂移）/`ripple`（涟漪） |
+| `mode` | `still`（缺省）/`frames`（序列帧）/`breathe`（呼吸）/`drift`（漂移）/`ripple`（涟漪）/`sway`（摇摆）/`pulse`（脉冲）/`float`（悬浮） |
 | `sheet` | `frames` 模式的图集：项目相对路径，打包时改写为 `images/cards/<文件名>`；缺失则回落静态立绘 |
 | `columns` / `rows` | 图集网格，帧按**行优先**排列 |
 | `frames` | 有效帧数；越界按 `columns×rows` 收敛 |
@@ -351,12 +351,17 @@ gold/spawn/summon 的描述带得失/去向措辞，编辑器生成字面数值�
 
 | `kind` | 效果 | 专属参数 |
 |---|---|---|
-| `sweep` | 斜向扫光带周期掠过 | `angle`（度）、`width`（0–1） |
-| `border` | 卡图窗口四周内发光脉冲 | `width`（0–1） |
-| `holo` | 全息彩虹薄膜流动 | `scale`（色带密度 0.1–3） |
+| `sweep` | 斜向扫光带周期掠过 | `angle`（度）、`width`（0–1）、`count`（1–3）、`gap`（0–0.8） |
+| `border` | 卡图窗口四周脉冲发光或暗角 | `width`（0–1）、`style`（`glow`\|`vignette`） |
+| `holo` | 全息薄膜流动（支持彩虹与双色） | `scale`（0.1–3）、`color`/`color2`、`blend`（`screen`\|`add`\|`overlay`） |
 | `sparkle` | 随机星点闪烁 | — |
+| `aurora` | 双色波浪极光幕帘 | `color`/`color2`、`scale` |
+| `pulse_wave` | 中心扩散能量光环 | `width` |
+| `embers` | 底部升腾余烬微粒 | `scale` |
+| `prism` | 双色斜向棱镜光栅 | `color`/`color2`、`width`、`angle`、`scale` |
+| `custom` | 自定义 Godot canvas_item 着色器 | `code`（内联代码）、`shader`（`.gdshader` 相对路径）、`color`/`color2` |
 
-通用字段：`color`（`#rrggbb`，缺省用该效果内置色）、`intensity`（0–1，`≤0` 视为关闭）、
+通用字段：`color`（`#rrggbb`，缺省用该效果内置色）、`intensity`（0–1，编辑期保留 `0` 作为静默状态，打包与渲染跳过 `≤0`）、
 `speed`（节奏倍率）。未知 `kind` 被忽略，不影响其余效果。
 
 **渲染实现**：Runtime 在 `NCard` 的 `_portrait` 上叠加两个 `TextureRect`

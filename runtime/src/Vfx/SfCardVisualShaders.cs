@@ -24,6 +24,9 @@ internal static class SfCardVisualShaders
     public const int ModeBreathe = 1;
     public const int ModeDrift = 2;
     public const int ModeRipple = 3;
+    public const int ModeSway = 4;
+    public const int ModePulse = 5;
+    public const int ModeFloat = 6;
 
     /// <summary>
     /// 卡图动效。UV 先做 cover 适配（uv_scale/uv_offset 由 C# 按控件与帧比例算好），
@@ -41,6 +44,9 @@ const float SF_RIPPLE_FX = 6.0;
 const float SF_RIPPLE_FY = 5.0;
 const float SF_RIPPLE_T = 2.0;
 const float SF_RIPPLE_TY = 0.8;
+const float SF_SWAY_FREQ = 0.9;
+const float SF_PULSE_RATE = 1.35;
+const float SF_FLOAT_FY = 0.75;
 
 // 图集：grid = (列, 行)；frame_count = 有效帧数
 uniform vec2 grid = vec2(1.0, 1.0);
@@ -77,6 +83,20 @@ void fragment() {
         float rt = t * SF_RIPPLE_T;
         vec2 d = vec2(sin(uv.y * SF_RIPPLE_FX + rt), cos(uv.x * SF_RIPPLE_FY + rt * SF_RIPPLE_TY)) * motion_amp;
         uv = (uv - 0.5) * (1.0 - 2.0 * motion_amp) + 0.5 + d;
+    } else if (motion_mode == 4) {
+        // 摇摆：水平左右往复
+        float sx = sin(t * SF_SWAY_FREQ) * motion_amp;
+        uv = (uv - 0.5) * (1.0 - 2.0 * motion_amp) + 0.5 + vec2(sx, 0.0);
+    } else if (motion_mode == 5) {
+        // 脉冲：双拍心跳缩放（只放大不缩小）
+        float p = fract(t * SF_PULSE_RATE / SF_TAU);
+        float beat = exp(-pow((p - 0.14) * 14.0, 2.0)) + 0.55 * exp(-pow((p - 0.34) * 14.0, 2.0));
+        float k = 1.0 + motion_amp * beat;
+        uv = (uv - 0.5) / max(k, 0.5) + 0.5;
+    } else if (motion_mode == 6) {
+        // 悬浮：垂直轻柔上下浮动
+        float fy = sin(t * SF_FLOAT_FY) * motion_amp;
+        uv = (uv - 0.5) * (1.0 - 2.0 * motion_amp) + 0.5 + vec2(0.0, fy);
     }
 
     uv = uv_offset + uv * uv_scale;
@@ -132,28 +152,64 @@ const float SF_SPARKLE_FADE_IN = 0.3;
 const float SF_SPARKLE_FADE_OUT = 0.7;
 const float SF_SPARKLE_ARM = 0.26;
 const float SF_SPARKLE_CORE = 0.05;
+const float SF_AURORA_RATE = 0.22;
+const float SF_AURORA_FREQ = 3.0;
+const float SF_PULSE_WAVE_RATE = 0.45;
+const float SF_EMBERS_GRID = 9.0;
+const float SF_EMBERS_RATE = 0.45;
+const float SF_PRISM_RATE = 0.35;
 
 uniform float phase = 0.0;
 uniform float aspect = 1.6;
 
 uniform float sweep = 0.0;
-uniform vec4 sweep_color : source_color = vec4(1.0, 0.95, 0.78, 1.0);
+uniform vec4 sweep_color : source_color = vec4(1.0, 0.949, 0.78, 1.0);
 uniform float sweep_speed = 1.0;
 uniform float sweep_width = 0.3;
 uniform float sweep_angle = 25.0;
+uniform float sweep_count = 1.0;
+uniform float sweep_gap = 0.0;
 
 uniform float border = 0.0;
-uniform vec4 border_color : source_color = vec4(1.0, 0.8, 0.45, 1.0);
+uniform vec4 border_color : source_color = vec4(1.0, 0.8, 0.451, 1.0);
 uniform float border_speed = 1.0;
 uniform float border_width = 0.10;
 
 uniform float holo = 0.0;
 uniform float holo_speed = 1.0;
 uniform float holo_scale = 1.0;
+uniform float holo_custom = 0.0;
+uniform vec4 holo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 holo_color2 : source_color = vec4(0.49, 0.827, 0.988, 1.0);
+uniform float holo_boost = 1.0;
 
 uniform float sparkle = 0.0;
-uniform vec4 sparkle_color : source_color = vec4(1.0, 0.97, 0.86, 1.0);
+uniform vec4 sparkle_color : source_color = vec4(1.0, 0.969, 0.859, 1.0);
 uniform float sparkle_speed = 1.0;
+
+uniform float aurora = 0.0;
+uniform vec4 aurora_color : source_color = vec4(0.282, 0.941, 0.722, 1.0);
+uniform vec4 aurora_color2 : source_color = vec4(0.424, 0.486, 1.0, 1.0);
+uniform float aurora_speed = 1.0;
+uniform float aurora_scale = 1.0;
+
+uniform float pulse_wave = 0.0;
+uniform vec4 pulse_wave_color : source_color = vec4(0.451, 0.824, 1.0, 1.0);
+uniform float pulse_wave_speed = 1.0;
+uniform float pulse_wave_width = 0.18;
+
+uniform float embers = 0.0;
+uniform vec4 embers_color : source_color = vec4(1.0, 0.573, 0.282, 1.0);
+uniform float embers_speed = 1.0;
+uniform float embers_scale = 1.0;
+
+uniform float prism = 0.0;
+uniform vec4 prism_color : source_color = vec4(1.0, 0.494, 0.714, 1.0);
+uniform vec4 prism_color2 : source_color = vec4(0.439, 0.894, 1.0, 1.0);
+uniform float prism_speed = 1.0;
+uniform float prism_width = 0.25;
+uniform float prism_angle = 35.0;
+uniform float prism_scale = 1.0;
 
 vec3 hue_to_rgb(float h) {
     return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
@@ -178,13 +234,21 @@ void fragment() {
         float a = radians(sweep_angle);
         vec2 dir = normalize(vec2(cos(a), sin(a) / asp));
         float p = dot(UV - 0.5, dir) + 0.5;
-        float cycle = SF_SWEEP_CYCLE / max(sweep_speed, 0.01);
-        float h = fract(TIME / cycle + phase);
-        // 光带中心从 -w 走到 1+w：整段在卡外起止，再叠首尾淡入淡出，循环处没有跳变
-        float c = mix(-sweep_width, 1.0 + sweep_width, h);
-        float band = bell(abs(p - c) / max(sweep_width, 0.001));
-        float env = smoothstep(0.0, SF_SWEEP_EDGE, h) * (1.0 - smoothstep(1.0 - SF_SWEEP_EDGE, 1.0, h));
-        col += sweep_color.rgb * band * env * sweep;
+        float active_frac = max(0.2, 1.0 - clamp(sweep_gap, 0.0, 0.8));
+        float cycle = (SF_SWEEP_CYCLE / max(sweep_speed, 0.01)) / active_frac;
+        int cnt = clamp(int(sweep_count + 0.5), 1, 3);
+        for (int i = 0; i < 3; i++) {
+            if (i >= cnt) { break; }
+            float h_raw = fract(TIME / cycle + phase + float(i) / float(cnt));
+            if (h_raw <= active_frac) {
+                float h = h_raw / active_frac;
+                // 光带中心从 -w 走到 1+w：整段在卡外起止，再叠首尾淡入淡出，循环处没有跳变
+                float c = mix(-sweep_width, 1.0 + sweep_width, h);
+                float band = bell(abs(p - c) / max(sweep_width, 0.001));
+                float env = smoothstep(0.0, SF_SWEEP_EDGE, h) * (1.0 - smoothstep(1.0 - SF_SWEEP_EDGE, 1.0, h));
+                col += sweep_color.rgb * band * env * sweep;
+            }
+        }
     }
 
     if (border > 0.0) {
@@ -199,10 +263,11 @@ void fragment() {
     if (holo > 0.0) {
         float flow = (UV.x * SF_HOLO_DIR_X + UV.y * SF_HOLO_DIR_Y) * holo_scale * SF_HOLO_FLOW
                    + TIME * SF_HOLO_RATE * holo_speed + phase;
-        // 向白色混合降饱和：全息是釉面反光，不是霓虹灯
-        vec3 rainbow = mix(hue_to_rgb(fract(flow)), vec3(1.0), SF_HOLO_SOFT);
+        vec3 base_holo = mix(hue_to_rgb(fract(flow)), vec3(1.0), SF_HOLO_SOFT);
+        vec3 dual_holo = mix(holo_color.rgb, holo_color2.rgb, 0.5 + 0.5 * sin(flow * SF_TAU));
+        vec3 rainbow = mix(base_holo, dual_holo, holo_custom);
         float sheen = 0.5 + 0.5 * sin((UV.x + UV.y) * SF_HOLO_SHEEN_FREQ - TIME * SF_HOLO_SHEEN_RATE * holo_speed);
-        col += rainbow * holo * SF_HOLO_SHEEN_PEAK * mix(SF_HOLO_SHEEN_FLOOR, 1.0, sheen);
+        col += rainbow * holo * SF_HOLO_SHEEN_PEAK * holo_boost * mix(SF_HOLO_SHEEN_FLOOR, 1.0, sheen);
     }
 
     if (sparkle > 0.0) {
@@ -224,7 +289,82 @@ void fragment() {
         col += sparkle_color.rgb * star * on * env * sparkle;
     }
 
+    if (aurora > 0.0) {
+        float at = TIME * aurora_speed * SF_AURORA_RATE * SF_TAU + phase * SF_TAU;
+        float wave = sin(UV.x * SF_AURORA_FREQ * aurora_scale + at) * 0.5
+                   + cos(UV.x * SF_AURORA_FREQ * 1.6 * aurora_scale - at * 0.7 + UV.y * 2.5) * 0.5;
+        float curtain = smoothstep(-0.3, 0.9, wave) * (0.35 + 0.65 * (1.0 - abs(UV.y - 0.45) * 1.2));
+        vec3 ac = mix(aurora_color.rgb, aurora_color2.rgb, clamp(0.5 + 0.5 * wave, 0.0, 1.0));
+        col += ac * clamp(curtain, 0.0, 1.0) * aurora;
+    }
+
+    if (pulse_wave > 0.0) {
+        vec2 p = UV - 0.5;
+        p.x *= asp;
+        float r = length(p);
+        float h = fract(TIME * pulse_wave_speed * SF_PULSE_WAVE_RATE + phase);
+        float radius = mix(0.04, 0.85, h);
+        float ring = bell(abs(r - radius) / max(pulse_wave_width, 0.02));
+        float env = smoothstep(0.0, 0.15, h) * (1.0 - smoothstep(0.75, 1.0, h));
+        col += pulse_wave_color.rgb * ring * env * pulse_wave;
+    }
+
+    if (embers > 0.0) {
+        float grid = SF_EMBERS_GRID * clamp(embers_scale, 0.2, 3.0);
+        vec2 gp = vec2(UV.x * grid, UV.y * grid / asp);
+        float rise = TIME * embers_speed * SF_EMBERS_RATE;
+        vec2 shifted = vec2(gp.x + sin(gp.y * 0.6 + rise * 2.0) * 0.35, gp.y + rise * 2.4);
+        vec2 cell = floor(shifted);
+        vec2 local = fract(shifted) - 0.5;
+        float on = step(0.84, hash21(cell + 11.3));
+        float life = fract(rise + hash21(cell + 5.1));
+        float env = smoothstep(0.0, 0.25, life) * (1.0 - smoothstep(0.7, 1.0, life));
+        float d = length(local) / 0.28;
+        float dot_glow = exp(-d * d * 2.2);
+        col += embers_color.rgb * dot_glow * on * env * embers * (0.35 + 0.65 * UV.y);
+    }
+
+    if (prism > 0.0) {
+        float a = radians(prism_angle);
+        vec2 dir = vec2(cos(a), sin(a) / asp);
+        float p = dot(UV - 0.5, dir) * clamp(prism_scale, 0.1, 3.0) * 1.4 + TIME * prism_speed * SF_PRISM_RATE + phase;
+        float f = fract(p);
+        float bw = clamp(prism_width, 0.04, 0.6);
+        float b1 = bell(abs(f - bw * 0.45) / max(bw * 0.45, 0.01));
+        float b2 = bell(abs(f - bw * 0.9) / max(bw * 0.45, 0.01));
+        col += (prism_color.rgb * b1 + prism_color2.rgb * b2) * prism;
+    }
+
     COLOR = vec4(col, 1.0);
+}
+""";
+
+    /// <summary>边缘暗角压暗（普通混合，四周渐变黑色以突出卡面主体）。</summary>
+    public const string Vignette = """
+shader_type canvas_item;
+render_mode unshaded;
+
+const float SF_TAU = 6.2831853;
+const float SF_BORDER_RATE = 1.8;
+const float SF_BORDER_FLOOR = 0.55;
+
+uniform float phase = 0.0;
+uniform float aspect = 1.6;
+uniform float intensity = 0.0;
+uniform float speed = 1.0;
+uniform float width = 0.12;
+
+float bell(float d) {
+    return 0.5 + 0.5 * cos(clamp(d, 0.0, 1.0) * SF_TAU * 0.5);
+}
+
+void fragment() {
+    vec2 e = min(UV, vec2(1.0) - UV);
+    float edge = min(e.x, e.y / max(aspect, 0.01));
+    float g = bell(edge / max(width, 0.001));
+    float pulse = 0.5 + 0.5 * cos(TIME * SF_BORDER_RATE * speed + phase * SF_TAU);
+    float a = clamp(g * intensity * mix(SF_BORDER_FLOOR, 1.0, pulse), 0.0, 0.92);
+    COLOR = vec4(0.0, 0.0, 0.0, a);
 }
 """;
 }

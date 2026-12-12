@@ -256,7 +256,7 @@ public static class SfVfx
     private static bool AllowPlay(string path, Creature target)
     {
         var key = path + "@" + RuntimeHelpers.GetHashCode(target);
-        var now = Environment.TickCount64;
+        var now = System.Environment.TickCount64;
         if (LastPlayed.TryGetValue(key, out var last) && now - last < DuplicateWindowMs)
         {
             return false;

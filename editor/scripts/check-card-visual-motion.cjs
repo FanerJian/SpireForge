@@ -86,7 +86,7 @@ check('着色器常量与 SHADER_TUNING 数值一致', () => {
 check('闪光缺省色与着色器 uniform 缺省值一致', () => {
   const toHex = (r, g, b) =>
     '#' + [r, g, b].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
-  for (const kind of ['sweep', 'border', 'sparkle']) {
+  for (const kind of ['sweep', 'border', 'sparkle', 'aurora', 'pulse_wave', 'embers', 'prism']) {
     const match = shaderSource.match(
       new RegExp(`uniform vec4 ${kind}_color\\s*:\\s*source_color\\s*=\\s*vec4\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+),\\s*1\\.0\\)`),
     );
@@ -135,6 +135,12 @@ check('微动周期与着色器角速度同构', () => {
   assert.equal(drift['--sf-drift-x-amp'], String(0.05 * (1 - 2 * 0.05)));
   const ripple = timing.motionCssVars({ mode: 'ripple', speed: 1, amplitude: 0.02 });
   assert.equal(ripple['--sf-ripple-dur'], `${TAU / T.SF_RIPPLE_T}s`);
+  const sway = timing.motionCssVars({ mode: 'sway', speed: 1, amplitude: 0.02 });
+  assert.equal(sway['--sf-sway-dur'], `${TAU / T.SF_SWAY_FREQ}s`);
+  const pulse = timing.motionCssVars({ mode: 'pulse', speed: 1, amplitude: 0.02 });
+  assert.equal(pulse['--sf-pulse-dur'], `${TAU / T.SF_PULSE_RATE}s`);
+  const floatM = timing.motionCssVars({ mode: 'float', speed: 1, amplitude: 0.02 });
+  assert.equal(floatM['--sf-float-dur'], `${TAU / T.SF_FLOAT_FY}s`);
 });
 
 check('参数越界时回落到安全区间', () => {
@@ -162,6 +168,16 @@ check('四种闪光各自给出预览需要的全部变量', () => {
   const sparkle = timing.shineCssVars({ kind: 'sparkle', intensity: 0.5, speed: 1 }, artWidth, artHeight);
   assert.equal(sparkle['--sf-sparkle-dur'], `${timing.SPARKLE_PREVIEW_CYCLES / timing.SHADER_TUNING.SF_SPARKLE_RATE}s`);
   assert.equal(sparkle['--sf-sparkle-size'], `${((artWidth / timing.SHADER_TUNING.SF_SPARKLE_GRID) * timing.SHADER_TUNING.SF_SPARKLE_ARM * 2).toFixed(2)}px`);
+  const aurora = timing.shineCssVars({ kind: 'aurora', intensity: 0.45, speed: 1, scale: 1 }, artWidth, artHeight);
+  assert.ok(aurora['--sf-aurora-gradient'].startsWith('repeating-linear-gradient('));
+  assert.equal(aurora['--sf-aurora-dur'], `${1 / timing.SHADER_TUNING.SF_AURORA_RATE}s`);
+  const pw = timing.shineCssVars({ kind: 'pulse_wave', intensity: 0.5, speed: 1, width: 0.18 }, artWidth, artHeight);
+  assert.equal(pw['--sf-pulse-wave-dur'], `${1 / timing.SHADER_TUNING.SF_PULSE_WAVE_RATE}s`);
+  const embers = timing.shineCssVars({ kind: 'embers', intensity: 0.55, speed: 1, scale: 1 }, artWidth, artHeight);
+  assert.equal(embers['--sf-embers-dur'], `${2.2 / timing.SHADER_TUNING.SF_EMBERS_RATE}s`);
+  const prism = timing.shineCssVars({ kind: 'prism', intensity: 0.4, speed: 1, width: 0.25, angle: 35, scale: 1 }, artWidth, artHeight);
+  assert.ok(prism['--sf-prism-gradient'].startsWith('repeating-linear-gradient('));
+  assert.equal(prism['--sf-prism-dur'], `${1 / timing.SHADER_TUNING.SF_PRISM_RATE}s`);
 });
 
 check('预览星点确定且铺得开', () => {
@@ -199,6 +215,19 @@ check('全息渐变由色相环与降饱和常量推出，且按周期无缝', (
   assert.ok(dense.gradient.length > 0);
   const denseStops = dense.gradient.match(/rgb\([^)]+\)\s+[\d.]+px/g) ?? [];
   assert.ok(Number(denseStops[denseStops.length - 1].match(/([\d.]+)px$/)[1]) < period);
+});
+
+const { createLoader } = require('./lib/ts-loader.cjs');
+const loadCardVisual = createLoader({ root: path.join(__dirname, '../src/lib'), strictStubs: true });
+const { compactVisual, defaultShine } = loadCardVisual('cardVisual.ts', {
+  'lib/cardVisualTiming': timing,
+});
+
+check('强度调为 0 时仍保留闪光条目不误删', () => {
+  const zeroSweep = { ...defaultShine('sweep'), intensity: 0 };
+  const compacted = compactVisual({ shine: [zeroSweep] });
+  assert.ok(compacted && compacted.shine?.length === 1, '强度为 0 的闪光条目应当在编辑态保留');
+  assert.equal(compacted.shine[0].intensity, 0);
 });
 
 console.log(JSON.stringify({ passed: checks.length, checks }, null, 2));

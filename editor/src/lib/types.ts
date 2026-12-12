@@ -107,9 +107,9 @@ export interface UpgradeDef {
 }
 
 /** 卡图动态模式 */
-export type CardMotionMode = 'still' | 'frames' | 'breathe' | 'drift' | 'ripple';
+export type CardMotionMode = 'still' | 'frames' | 'breathe' | 'drift' | 'ripple' | 'sway' | 'pulse' | 'float';
 
-/** 卡图动态：序列帧（frames）或程序化微动（breathe/drift/ripple） */
+/** 卡图动态：序列帧（frames）或程序化微动 */
 export interface CardMotionDef {
   mode: CardMotionMode;
   /** 序列帧图集：项目相对路径（打包时改写为 PCK 内 images/cards/<文件名>） */
@@ -126,23 +126,40 @@ export interface CardMotionDef {
 }
 
 /** 闪光效果种类 */
-export type CardShineKind = 'sweep' | 'border' | 'holo' | 'sparkle';
+export type CardShineKind =
+  | 'sweep' | 'border' | 'holo' | 'sparkle'
+  | 'aurora' | 'pulse_wave' | 'embers' | 'prism'
+  | 'custom';
 
 /** 单个闪光效果；通用字段 color/intensity/speed，其余按 kind 取用 */
 export interface CardShineDef {
   kind: CardShineKind;
-  /** #rrggbb；缺省用该效果内置默认色 */
+  /** #rrggbb；缺省用该效果内置默认色（holo 留空 = 经典彩虹） */
   color?: string;
+  /** 副色 #rrggbb（极光/自定义双色全息/棱镜） */
+  color2?: string;
   /** 0–1 */
   intensity: number;
   /** 速度倍率 */
   speed?: number;
   /** 光带/边缘宽度（0–1） */
   width?: number;
-  /** 扫光角度（度） */
+  /** 扫光 / 棱镜角度（度） */
   angle?: number;
-  /** 全息色带密度（0.1–3） */
+  /** 色带/粒子密度（0.1–3） */
   scale?: number;
+  /** 扫光道数（1–3） */
+  count?: number;
+  /** 扫光周期内间隔比例（0–0.8） */
+  gap?: number;
+  /** 边框风格：glow 内发光（缺省） / vignette 边缘暗角 */
+  style?: 'glow' | 'vignette';
+  /** 混合模式：screen 柔光（缺省） / add 加色 / overlay 叠加 */
+  blend?: 'screen' | 'add' | 'overlay';
+  /** 自定义 Godot fragment/canvas_item 着色器代码 */
+  code?: string;
+  /** 自定义着色器项目相对路径（打包改写为 shaders/<文件名>） */
+  shader?: string;
 }
 
 /** 卡面动效总配置：缺省 = 静态卡图，与原版一致 */

@@ -29,6 +29,12 @@ export const SHADER_TUNING = {
   SF_RIPPLE_T: 2,
   /** 涟漪：Y 方向相对 X 方向的时间比 */
   SF_RIPPLE_TY: 0.8,
+  /** 摇摆：水平往复角频率倍率 */
+  SF_SWAY_FREQ: 0.9,
+  /** 脉冲：心跳缩放基准角速度 */
+  SF_PULSE_RATE: 1.35,
+  /** 悬浮：垂直升降角频率倍率 */
+  SF_FLOAT_FY: 0.75,
   // —— 扫光 ——
   /** 扫光：一个完整周期（秒，speed = 1） */
   SF_SWEEP_CYCLE: 3.2,
@@ -71,6 +77,19 @@ export const SHADER_TUNING = {
   /** 星点：星芒半长与核心半宽（单位：格） */
   SF_SPARKLE_ARM: 0.26,
   SF_SPARKLE_CORE: 0.05,
+  // —— 极光 / 能量波 / 余烬 / 棱镜 ——
+  /** 极光：流动速度 */
+  SF_AURORA_RATE: 0.22,
+  /** 极光：波浪空间频率 */
+  SF_AURORA_FREQ: 3.0,
+  /** 能量波：每秒扩散周期 */
+  SF_PULSE_WAVE_RATE: 0.45,
+  /** 余烬：横向网格密度 */
+  SF_EMBERS_GRID: 9.0,
+  /** 余烬：上升生命周期速度 */
+  SF_EMBERS_RATE: 0.45,
+  /** 棱镜：光栅流动速度 */
+  SF_PRISM_RATE: 0.35,
 } as const;
 
 export type ShaderTuningKey = keyof typeof SHADER_TUNING;
@@ -81,6 +100,19 @@ export const SHINE_DEFAULT_COLOR: Record<CardShineKind, string> = {
   border: '#ffcc73',
   holo: '#ffffff',
   sparkle: '#fff7db',
+  aurora: '#48f0b8',
+  pulse_wave: '#73d2ff',
+  embers: '#ff9248',
+  prism: '#ff7eb6',
+  custom: '#a78bfa',
+};
+
+/** 具有双色通道的默认副色。 */
+export const SHINE_DEFAULT_COLOR2: Partial<Record<CardShineKind, string>> = {
+  holo: '#7dd3fc',
+  aurora: '#6c7cff',
+  prism: '#70e4ff',
+  custom: '#38bdf8',
 };
 
 /** 预览星点上限：着色器按格子随机点亮（零成本），预览是 DOM 元素，需要预算。 */
@@ -188,6 +220,36 @@ export function motionCssVars(motion: CardMotionDef | null | undefined): Record<
     '--sf-drift-x-amp': String(amp * cover),
     '--sf-drift-y-amp': String(amp * cover),
     '--sf-ripple-dur': `${TAU / (T.SF_RIPPLE_T * speed)}s`,
+    '--sf-sway-dur': `${TAU / (T.SF_SWAY_FREQ * speed)}s`,
+    '--sf-sway-amp': String(amp * cover),
+    '--sf-pulse-dur': `${TAU / (T.SF_PULSE_RATE * speed)}s`,
+    '--sf-pulse-peak': String(1 + amp),
+    '--sf-pulse-sub': String(1 + amp * 0.55),
+    '--sf-float-dur': `${TAU / (T.SF_FLOAT_FY * speed)}s`,
+    '--sf-float-amp': String(amp * cover),
+  };
+}
+
+/** 自定义双色全息渐变（当用户在 holo 填入了 color 时启用）。 */
+export function customHoloGradient(
+  artWidth: number,
+  artHeight: number,
+  scale: number,
+  color1: string,
+  color2: string,
+) {
+  const T = SHADER_TUNING;
+  const g = phaseGeometry(T.SF_HOLO_DIR_X, T.SF_HOLO_DIR_Y, artWidth, artHeight, scale * T.SF_HOLO_FLOW);
+  const stops = [
+    `${color1} 0px`,
+    `${color2} ${px(g.period * 0.5)}`,
+    `${color1} ${px(g.period)}`,
+  ];
+  return {
+    gradient: `repeating-linear-gradient(${g.angleDeg.toFixed(2)}deg, ${stops.join(', ')})`,
+    period: px(g.period),
+    from: `${px(-g.period * g.ux)} ${px(-g.period * g.uy)}`,
+    to: '0px 0px',
   };
 }
 
@@ -201,15 +263,20 @@ export function shineCssVars(
   const speed = clamp(num(shine.speed, 1), 0.05, 4);
   const alpha = clamp(num(shine.intensity, 0), 0, 1);
   const width = clamp(num(shine.width, shine.kind === 'border' ? 0.1 : 0.3), 0.02, 1);
+  const c1 = shine.color || SHINE_DEFAULT_COLOR[shine.kind];
+  const c2 = shine.color2 || SHINE_DEFAULT_COLOR2[shine.kind] || c1;
   const vars: Record<string, string> = {
-    '--sf-glow': shine.color || SHINE_DEFAULT_COLOR[shine.kind],
+    '--sf-glow': c1,
+    '--sf-glow-2': c2,
     '--sf-shine-alpha': String(alpha),
     '--sf-shine-speed': String(speed),
   };
   switch (shine.kind) {
     case 'sweep': {
       const band = width * 200;
-      vars['--sf-sweep-dur'] = `${T.SF_SWEEP_CYCLE / speed}s`;
+      const gap = clamp(num(shine.gap, 0), 0, 0.8);
+      // 有间隔时按 1/(1-gap) 拉长总周期（前端关键帧仍在 0–100% 走过光带）
+      vars['--sf-sweep-dur'] = `${(T.SF_SWEEP_CYCLE / speed) / Math.max(0.2, 1 - gap)}s`;
       vars['--sf-sweep-width'] = String(width);
       vars['--sf-sweep-skew'] = `${-num(shine.angle, 25)}deg`;
       // 光带从完全在卡外左侧走到完全在卡外右侧：位移量按自身宽度（= 200%·width）换算
@@ -223,7 +290,10 @@ export function shineCssVars(
       break;
     case 'holo': {
       const scale = clamp(num(shine.scale, 1), 0.1, 3);
-      const gradient = holoGradient(artWidth, artHeight, scale);
+      const hasCustomColor = Boolean(shine.color && shine.color.trim() !== '' && shine.color.toLowerCase() !== '#ffffff');
+      const gradient = hasCustomColor
+        ? customHoloGradient(artWidth, artHeight, scale, c1, c2)
+        : holoGradient(artWidth, artHeight, scale);
       const sheen = holoSheenBand(artWidth, artHeight);
       vars['--sf-holo-gradient'] = gradient.gradient;
       vars['--sf-holo-period'] = gradient.period;
@@ -236,6 +306,7 @@ export function shineCssVars(
       vars['--sf-holo-sheen-to'] = sheen.to;
       vars['--sf-holo-sheen-dur'] = `${TAU / (T.SF_HOLO_SHEEN_RATE * speed)}s`;
       vars['--sf-holo-sheen-peak'] = String(T.SF_HOLO_SHEEN_PEAK);
+      vars['--sf-holo-blend'] = shine.blend === 'add' ? 'plus-lighter' : shine.blend === 'overlay' ? 'overlay' : 'screen';
       break;
     }
     case 'sparkle': {
@@ -244,6 +315,44 @@ export function shineCssVars(
       // 星芒尺寸与核心宽度按格子换算（着色器里是同一组格内比例）
       vars['--sf-sparkle-size'] = `${(cell * T.SF_SPARKLE_ARM * 2).toFixed(2)}px`;
       vars['--sf-sparkle-core'] = `${((T.SF_SPARKLE_CORE / T.SF_SPARKLE_ARM) * 100).toFixed(2)}%`;
+      break;
+    }
+    case 'aurora': {
+      const scale = clamp(num(shine.scale, 1), 0.1, 3);
+      const g = phaseGeometry(0.95, 0.25, artWidth, artHeight, scale * 0.45);
+      vars['--sf-aurora-gradient'] = `repeating-linear-gradient(${g.angleDeg.toFixed(2)}deg, transparent 0px, ${c1} ${px(g.period * 0.28)}, ${c2} ${px(g.period * 0.65)}, transparent ${px(g.period)})`;
+      vars['--sf-aurora-period'] = px(g.period);
+      vars['--sf-aurora-from'] = '0px 0px';
+      vars['--sf-aurora-to'] = `${px(-g.period * g.ux)} ${px(-g.period * g.uy)}`;
+      vars['--sf-aurora-dur'] = `${1 / (T.SF_AURORA_RATE * speed)}s`;
+      break;
+    }
+    case 'pulse_wave': {
+      vars['--sf-pulse-wave-dur'] = `${1 / (T.SF_PULSE_WAVE_RATE * speed)}s`;
+      vars['--sf-pulse-wave-width'] = `${Math.round(clamp(width, 0.05, 0.5) * 100)}%`;
+      break;
+    }
+    case 'embers': {
+      const scale = clamp(num(shine.scale, 1), 0.2, 3);
+      const cell = artWidth / (T.SF_EMBERS_GRID * scale);
+      vars['--sf-embers-dur'] = `${2.2 / (T.SF_EMBERS_RATE * speed)}s`;
+      vars['--sf-embers-size'] = `${clamp(cell * 0.34, 6, 20).toFixed(2)}px`;
+      break;
+    }
+    case 'prism': {
+      const scale = clamp(num(shine.scale, 1), 0.1, 3);
+      const rad = (num(shine.angle, 35) * Math.PI) / 180;
+      const g = phaseGeometry(Math.cos(rad), Math.sin(rad), artWidth, artHeight, scale * 1.4);
+      const bandRatio = clamp(width, 0.04, 0.6);
+      vars['--sf-prism-gradient'] = `repeating-linear-gradient(${g.angleDeg.toFixed(2)}deg, transparent 0px, ${c1} ${px(g.period * bandRatio * 0.45)}, ${c2} ${px(g.period * bandRatio * 0.9)}, transparent ${px(g.period * bandRatio)}, transparent ${px(g.period)})`;
+      vars['--sf-prism-period'] = px(g.period);
+      vars['--sf-prism-from'] = '0px 0px';
+      vars['--sf-prism-to'] = `${px(-g.period * g.ux)} ${px(-g.period * g.uy)}`;
+      vars['--sf-prism-dur'] = `${1 / (T.SF_PRISM_RATE * speed)}s`;
+      break;
+    }
+    case 'custom': {
+      vars['--sf-custom-dur'] = `${3.6 / speed}s`;
       break;
     }
   }
@@ -297,4 +406,26 @@ export function sparkleStars(seed: string, count = SPARKLE_PREVIEW_STARS): Spark
     });
   }
   return stars;
+}
+
+export interface EmberParticle {
+  x: number;
+  y: number;
+  phase: number;
+  drift: number;
+}
+
+/** 预览余烬粒子：横向均匀分布并从下部缓慢上升。 */
+export function emberParticles(seed: string, count = 16): EmberParticle[] {
+  const random = mulberry32(hashString((seed || 'embers') + ':embers'));
+  const out: EmberParticle[] = [];
+  for (let i = 0; i < count; i += 1) {
+    out.push({
+      x: ((i + 0.2 + random() * 0.6) / count) * 100,
+      y: 72 + random() * 26,
+      phase: random(),
+      drift: (random() - 0.5) * 26,
+    });
+  }
+  return out;
 }

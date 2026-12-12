@@ -1,25 +1,30 @@
 // 卡面动效页：卡图动态（序列帧 / 程序化微动）与闪光效果（可叠加）。
 // 素材只落 assets/cards/<id>_frame.png；卡牌 JSON 记录图集路径与播放参数。
 import { useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { api } from '../../lib/tauri';
 import { useStore } from '../../lib/store';
 import { usePortrait } from '../../lib/usePortrait';
-import { Disclosure, Field, NumInput } from '../ui';
-import { useT } from '../../lib/i18n';
+import { Disclosure, Field, NumInput, Segmented } from '../ui';
+import { useLang, useT } from '../../lib/i18n';
 import { bytesToDataUrl } from '../../lib/img';
 import {
-  canDecodeAnimation, compactVisual, defaultShine, gifToSheet, readImageSize,
+  canDecodeAnimation, compactVisual, CUSTOM_SHADER_PRESETS, defaultShine, gifToSheet, readImageSize,
 } from '../../lib/cardVisual';
+import { SHINE_DEFAULT_COLOR, SHINE_DEFAULT_COLOR2 } from '../../lib/cardVisualTiming';
 import type { CardDef, CardMotionMode, CardShineDef, CardShineKind, CardVisualDef } from '../../lib/types';
 
-const MODES: CardMotionMode[] = ['still', 'frames', 'breathe', 'drift', 'ripple'];
-const SHINE_KINDS: CardShineKind[] = ['sweep', 'border', 'holo', 'sparkle'];
+const MODES: CardMotionMode[] = ['still', 'frames', 'breathe', 'drift', 'ripple', 'sway', 'pulse', 'float'];
+const SHINE_KINDS: CardShineKind[] = ['sweep', 'border', 'holo', 'sparkle', 'aurora', 'pulse_wave', 'embers', 'prism', 'custom'];
+const PROCEDURAL_MODES: CardMotionMode[] = ['breathe', 'drift', 'ripple', 'sway', 'pulse', 'float'];
 
 /** 动效配置的读写：所有改动都经 updateCard，空配置折叠为无 visual 字段。 */
 export default function CardVisualSection({ card }: { card: CardDef }) {
   const { updateCard, showToast, projectRoot, portraitRevision } = useStore();
   const t = useT();
+  const lang = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
+  const shaderFileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const visual = card.visual ?? {};
   const motion = visual.motion;
@@ -29,7 +34,8 @@ export default function CardVisualSection({ card }: { card: CardDef }) {
 
   const commit = (next: CardVisualDef) => {
     const motionNext = next.motion && next.motion.mode !== 'still' ? next.motion : undefined;
-    const shineNext = (next.shine ?? []).filter((s) => s.intensity > 0);
+    // 保留全部已添加的闪光条目（强度调为 0 时仅静默不渲染，不误删配置）
+    const shineNext = next.shine ?? [];
     const compact: CardVisualDef | null = motionNext || shineNext.length
       ? { ...(motionNext ? { motion: motionNext } : {}), ...(shineNext.length ? { shine: shineNext } : {}) }
       : null;
@@ -207,7 +213,7 @@ export default function CardVisualSection({ card }: { card: CardDef }) {
           </div>
         )}
 
-        {(mode === 'breathe' || mode === 'drift' || mode === 'ripple') && (
+        {PROCEDURAL_MODES.includes(mode) && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-end gap-3">
               <Field label={t('pp.visual.speed')}>
@@ -243,44 +249,192 @@ export default function CardVisualSection({ card }: { card: CardDef }) {
           </div>
         </Field>
 
-        {shine.map((s) => (
-          <div key={s.kind} className="rounded-lg border border-white/10 bg-black/20 p-2.5">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-300">{t(`pp.visual.kind.${s.kind}`)}</span>
-              {s.kind !== 'holo' && (
-                <input
-                  type="color"
-                  value={s.color || '#ffffff'}
-                  onChange={(e) => patchShine(s.kind, { color: e.target.value })}
-                  className="h-6 w-8 cursor-pointer rounded border border-white/15 bg-transparent"
-                />
-              )}
-            </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <Field label={t('pp.visual.intensity')}>
-                <NumInput value={s.intensity} width="w-16" onCommit={(v) => patchShine(s.kind, { intensity: Math.min(1, Math.max(0, v ?? 0)) })} />
-              </Field>
-              <Field label={t('pp.visual.speed')}>
-                <NumInput value={s.speed} width="w-16" onCommit={(v) => patchShine(s.kind, { speed: Math.min(4, Math.max(0.05, v ?? 1)) })} />
-              </Field>
-              {(s.kind === 'sweep' || s.kind === 'border') && (
-                <Field label={t('pp.visual.width')}>
-                  <NumInput value={s.width} width="w-16" onCommit={(v) => patchShine(s.kind, { width: Math.min(1, Math.max(0.02, v ?? 0.3)) })} />
+        {shine.map((s) => {
+          const supportsDualColor = s.kind === 'aurora' || s.kind === 'prism' || s.kind === 'holo' || s.kind === 'custom';
+          const showPrimaryColor = !(s.kind === 'border' && s.style === 'vignette');
+          const c1Fallback = SHINE_DEFAULT_COLOR[s.kind];
+          const c2Fallback = SHINE_DEFAULT_COLOR2[s.kind] ?? c1Fallback;
+          return (
+            <div key={s.kind} className="sf-tab-switch space-y-2.5 rounded-lg border border-white/10 bg-black/20 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-slate-200">{t(`pp.visual.kind.${s.kind}`)}</span>
+                  {s.intensity <= 0 && (
+                    <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-500">
+                      {t('pp.visual.pausedZero')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {showPrimaryColor && (
+                    <label className="flex items-center gap-1 text-[10px] text-slate-500" title={t('pp.visual.color')}>
+                      {supportsDualColor && <span>1</span>}
+                      <input
+                        type="color"
+                        value={s.color || c1Fallback}
+                        onChange={(e) => patchShine(s.kind, { color: e.target.value })}
+                        className="h-6 w-7 cursor-pointer rounded border border-white/15 bg-transparent"
+                      />
+                    </label>
+                  )}
+                  {supportsDualColor && (
+                    <label className="flex items-center gap-1 text-[10px] text-slate-500" title={t('pp.visual.color2')}>
+                      <span>2</span>
+                      <input
+                        type="color"
+                        value={s.color2 || c2Fallback}
+                        onChange={(e) => patchShine(s.kind, { color2: e.target.value })}
+                        className="h-6 w-7 cursor-pointer rounded border border-white/15 bg-transparent"
+                      />
+                    </label>
+                  )}
+                  {s.kind === 'holo' && (s.color || s.color2) && (
+                    <button
+                      type="button"
+                      onClick={() => patchShine(s.kind, { color: '', color2: '' })}
+                      className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-400 hover:border-white/25 hover:text-slate-200"
+                    >
+                      {t('pp.visual.holoRainbow')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    title={t('pp.visual.removeOne')}
+                    aria-label={t('pp.visual.removeOne')}
+                    onClick={() => toggleShine(s.kind, false)}
+                    className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label={t('pp.visual.intensity')}>
+                  <div className="flex items-center gap-1.5">
+                    <NumInput value={s.intensity} width="w-16" onCommit={(v) => patchShine(s.kind, { intensity: Math.min(1, Math.max(0, v ?? 0)) })} />
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={s.intensity}
+                      onChange={(e) => patchShine(s.kind, { intensity: Number(e.target.value) })}
+                      aria-label={t('pp.visual.intensity')}
+                      className="w-16 accent-amber-400"
+                    />
+                  </div>
+                </Field>
+                <Field label={t('pp.visual.speed')}>
+                  <NumInput value={s.speed} width="w-16" onCommit={(v) => patchShine(s.kind, { speed: Math.min(4, Math.max(0.05, v ?? 1)) })} />
+                </Field>
+                {(s.kind === 'sweep' || s.kind === 'border' || s.kind === 'pulse_wave' || s.kind === 'prism') && (
+                  <Field label={t('pp.visual.width')}>
+                    <NumInput value={s.width} width="w-16" onCommit={(v) => patchShine(s.kind, { width: Math.min(1, Math.max(0.02, v ?? 0.3)) })} />
+                  </Field>
+                )}
+                {(s.kind === 'sweep' || s.kind === 'prism') && (
+                  <Field label={t('pp.visual.angle')}>
+                    <NumInput value={s.angle} width="w-16" onCommit={(v) => patchShine(s.kind, { angle: v ?? 25 })} />
+                  </Field>
+                )}
+                {(s.kind === 'holo' || s.kind === 'aurora' || s.kind === 'embers' || s.kind === 'prism') && (
+                  <Field label={t('pp.visual.scale')}>
+                    <NumInput value={s.scale} width="w-16" onCommit={(v) => patchShine(s.kind, { scale: Math.min(3, Math.max(0.1, v ?? 1)) })} />
+                  </Field>
+                )}
+                {s.kind === 'sweep' && (
+                  <>
+                    <Field label={t('pp.visual.count')}>
+                      <NumInput value={s.count ?? 1} width="w-14" onCommit={(v) => patchShine(s.kind, { count: Math.min(3, Math.max(1, Math.round(v ?? 1))) })} />
+                    </Field>
+                    <Field label={t('pp.visual.gap')}>
+                      <NumInput value={s.gap ?? 0} width="w-16" onCommit={(v) => patchShine(s.kind, { gap: Math.min(0.8, Math.max(0, v ?? 0)) })} />
+                    </Field>
+                  </>
+                )}
+              </div>
+
+              {s.kind === 'border' && (
+                <Field label={t('pp.visual.style')}>
+                  <Segmented
+                    value={s.style ?? 'glow'}
+                    options={[
+                      { v: 'glow', label: t('pp.visual.style.glow') },
+                      { v: 'vignette', label: t('pp.visual.style.vignette') },
+                    ]}
+                    onChange={(v) => patchShine(s.kind, { style: v })}
+                  />
                 </Field>
               )}
-              {s.kind === 'sweep' && (
-                <Field label={t('pp.visual.angle')}>
-                  <NumInput value={s.angle} width="w-16" onCommit={(v) => patchShine(s.kind, { angle: v ?? 25 })} />
-                </Field>
-              )}
+
               {s.kind === 'holo' && (
-                <Field label={t('pp.visual.scale')}>
-                  <NumInput value={s.scale} width="w-16" onCommit={(v) => patchShine(s.kind, { scale: Math.min(3, Math.max(0.1, v ?? 1)) })} />
+                <Field label={t('pp.visual.blend')}>
+                  <Segmented
+                    value={s.blend ?? 'screen'}
+                    options={[
+                      { v: 'screen', label: t('pp.visual.blend.screen') },
+                      { v: 'add', label: t('pp.visual.blend.add') },
+                      { v: 'overlay', label: t('pp.visual.blend.overlay') },
+                    ]}
+                    onChange={(v) => patchShine(s.kind, { blend: v })}
+                  />
                 </Field>
               )}
+
+              {s.kind === 'custom' && (
+                <div className="space-y-2 border-t border-white/10 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="mr-1 text-[10px] text-slate-500">{t('pp.visual.customPresets')}:</span>
+                      {CUSTOM_SHADER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => patchShine('custom', { code: preset.code })}
+                          className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200"
+                        >
+                          {preset.label[lang]}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => shaderFileRef.current?.click()}
+                      className="rounded border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-200 hover:border-sky-400/60"
+                    >
+                      {t('pp.visual.customImport')}
+                    </button>
+                    <input
+                      ref={shaderFileRef}
+                      type="file"
+                      accept=".gdshader,.glsl,.shader,.txt"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          const text = await f.text();
+                          patchShine('custom', { code: text });
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                  <Field label={t('pp.visual.customCode')}>
+                    <textarea
+                      rows={5}
+                      spellCheck={false}
+                      value={s.code ?? ''}
+                      onChange={(e) => patchShine('custom', { code: e.target.value })}
+                      className="sf-input font-mono text-[11px] leading-relaxed"
+                    />
+                  </Field>
+                  <p className="text-[10px] leading-relaxed text-slate-500">{t('pp.visual.customHint')}</p>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         <div className="flex items-center justify-between pt-1">
           {!card.portrait && <span className="text-[10px] text-slate-600">{t('pp.visual.needPortrait')}</span>}

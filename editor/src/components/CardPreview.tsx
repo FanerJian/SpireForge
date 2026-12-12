@@ -3,7 +3,7 @@ import type { CardDef, CardMotionMode, CardShineDef } from '../lib/types';
 import { HOOK_FIELDS } from '../lib/types';
 import { cardEntry, pascalToSnake } from '../lib/entry';
 import { previewEffectVars } from '../lib/description';
-import { motionCssVars, shineCssVars, sparkleStars } from '../lib/cardVisualTiming';
+import { motionCssVars, shineCssVars, sparkleStars, emberParticles } from '../lib/cardVisualTiming';
 import { HOOK_LABEL, pick, RARITY_LABEL, TYPE_LABEL, useLang, useT } from '../lib/i18n';
 
 /** 卡牌类型 → 框体配色 */
@@ -272,11 +272,26 @@ function MotionArt({ mode, src, style }: { mode: CardMotionMode; src: string; st
       </div>
     );
   }
+  if (mode === 'sway') {
+    return (
+      <div className="sf-art-sway" style={style}>
+        <img src={src} alt="" draggable={false} />
+      </div>
+    );
+  }
+  if (mode === 'float') {
+    return (
+      <div className="sf-art-float" style={style}>
+        <img src={src} alt="" draggable={false} />
+      </div>
+    );
+  }
+  const cls = mode === 'breathe' ? 'sf-art-breathe' : mode === 'pulse' ? 'sf-art-pulse' : '';
   return (
     <img
       src={src}
       alt=""
-      className={`h-full w-full object-cover ${mode === 'breathe' ? 'sf-art-breathe' : ''}`}
+      className={`h-full w-full object-cover ${cls}`}
       style={style}
       draggable={false}
     />
@@ -287,8 +302,17 @@ function MotionArt({ mode, src, style }: { mode: CardMotionMode; src: string; st
 function ShineLayer({ shine, artWidth, artHeight, seed }: { shine: CardShineDef; artWidth: number; artHeight: number; seed: string }) {
   const style = shineCssVars(shine, artWidth, artHeight) as React.CSSProperties;
   const stars = shine.kind === 'sparkle' ? sparkleStars(seed) : null;
+  const embers = shine.kind === 'embers' ? emberParticles(seed) : null;
+  const sweepCount = shine.kind === 'sweep' ? Math.max(1, Math.min(3, Math.round(shine.count ?? 1))) : 0;
+  const borderClass = shine.kind === 'border' && shine.style === 'vignette' ? 'sf-shine-border-vignette' : `sf-shine-${shine.kind}`;
   return (
-    <div aria-hidden className={`sf-shine sf-shine-${shine.kind}`} style={style}>
+    <div aria-hidden className={`sf-shine ${borderClass}`} style={style}>
+      {sweepCount > 0 && Array.from({ length: sweepCount }, (_, index) => (
+        <i
+          key={index}
+          style={{ '--sf-sweep-phase': (index / sweepCount).toFixed(4) } as React.CSSProperties}
+        />
+      ))}
       {stars?.map((star, index) => (
         <i
           key={index}
@@ -296,6 +320,17 @@ function ShineLayer({ shine, artWidth, artHeight, seed }: { shine: CardShineDef;
             left: `${star.x.toFixed(2)}%`,
             top: `${star.y.toFixed(2)}%`,
             '--sf-sparkle-phase': star.phase.toFixed(4),
+          } as React.CSSProperties}
+        />
+      ))}
+      {embers?.map((p, index) => (
+        <i
+          key={index}
+          style={{
+            left: `${p.x.toFixed(2)}%`,
+            top: `${p.y.toFixed(2)}%`,
+            '--sf-ember-phase': p.phase.toFixed(4),
+            '--sf-ember-drift': `${p.drift.toFixed(1)}px`,
           } as React.CSSProperties}
         />
       ))}

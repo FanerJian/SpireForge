@@ -330,12 +330,12 @@ pub struct UpgradeDef {
     pub keywords: Vec<String>,
 }
 
-/// 卡图动态：序列帧（frames）或程序化微动（breathe/drift/ripple）。
+/// 卡图动态：序列帧（frames）或程序化微动（breathe/drift/ripple/sway/pulse/float）。
 /// 缺省字段由 Runtime 侧兜底，因此这里只需与 JSON 同形。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CardMotionDef {
-    /// still | frames | breathe | drift | ripple
+    /// still | frames | breathe | drift | ripple | sway | pulse | float
     pub mode: String,
     /// 序列帧图集：项目相对路径（打包时改写为 PCK 内 images/cards/<文件名>）
     pub sheet: String,
@@ -368,22 +368,45 @@ impl Default for CardMotionDef {
     }
 }
 
+fn is_zero_u32(v: &u32) -> bool { *v == 0 }
+
 /// 单个闪光效果：通用字段 + 按 kind 取用的可选参数。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CardShineDef {
-    /// sweep | border | holo | sparkle
+    /// sweep | border | holo | sparkle | aurora | pulse_wave | embers | prism | custom
     pub kind: String,
     /// #rrggbb；空 = 用该效果的默认色
     pub color: String,
+    /// 副色 #rrggbb（极光/自定义全息/棱镜）
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color2: String,
     pub intensity: f64,
     pub speed: f64,
     /// 光带/边缘宽度 0–1
     pub width: f64,
-    /// 扫光角度（度）
+    /// 扫光/棱镜角度（度）
     pub angle: f64,
-    /// 全息色带密度
+    /// 色带/粒子密度
     pub scale: f64,
+    /// 扫光道数（1–3）
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub count: u32,
+    /// 扫光周期内间隔比例（0–0.8）
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub gap: f64,
+    /// 边框风格：glow | vignette
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub style: String,
+    /// 混合模式：screen | add | overlay
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub blend: String,
+    /// 自定义着色器代码片段
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub code: String,
+    /// 自定义着色器文件相对路径
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub shader: String,
 }
 
 /// 卡面动效：动态卡图 + 闪光。整体缺省 = 静态卡图，与原版一致。

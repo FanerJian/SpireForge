@@ -146,8 +146,8 @@ fn pack_card_icons(
     })
 }
 
-/// 卡面动效图集打包：`assets/cards/<file>` → PCK 内 `images/cards/<file>`，字节入 files。
-/// 图集缺失时清空 sheet；动效整段为空时置 None，保持卡牌 JSON 简洁。
+/// 卡面动效图集/着色器打包：`assets/cards/<file>` → PCK 内 `images/cards/<file>`，`assets/shaders/<file>` → `shaders/<file>`。
+/// 图集缺失时清空 sheet；打包剔除强度 <= 0 的静默闪光；整段为空时置 None，保持卡牌 JSON 简洁。
 fn pack_card_visual(
     card: &mut CardDef,
     root: &str,
@@ -172,7 +172,28 @@ fn pack_card_visual(
             }
         }
     }
-    let motion_empty = visual.motion.as_ref().map_or(true, |m| m.sheet.trim().is_empty());
+    for shine in &mut visual.shine {
+        let shader = shine.shader.trim().to_string();
+        if !shader.is_empty() {
+            crate::project::validate_rel_path(&shader)?;
+            let source = PathBuf::from(root).join(&shader);
+            if source.exists() {
+                let bytes = crate::project::read_portrait_bytes(root, &shader)?;
+                let filename = source.file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| format!("{}_custom.gdshader", card.id));
+                shine.shader = format!("shaders/{filename}");
+                files.insert(format!("res://{pack_id}/shaders/{filename}"), bytes);
+            } else {
+                shine.shader = String::new();
+            }
+        }
+    }
+    visual.shine.retain(|s| s.intensity > 0.0);
+    let motion_empty = visual.motion.as_ref().map_or(true, |m| {
+        let mode = m.mode.trim();
+        mode.is_empty() || mode == "still" || (mode == "frames" && m.sheet.trim().is_empty())
+    });
     if motion_empty && visual.shine.is_empty() {
         card.visual = None;
     }
